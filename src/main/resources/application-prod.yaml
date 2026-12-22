@@ -1,0 +1,10 @@
+# 운영 서버. DB 접속 정보는 환경변수로 주입하고, API 문서는 노출하지 않는다.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: info
