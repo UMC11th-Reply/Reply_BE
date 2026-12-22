@@ -1,0 +1,4 @@
+# 팀 공용 테스트 서버. DB 접속 정보는 환경변수로 주입한다.
+logging:
+  level:
+    root: info

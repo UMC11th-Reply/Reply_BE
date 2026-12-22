@@ -1,0 +1,10 @@
+# 로컬 전용 기본값 (compose.yaml의 DB와 동일)
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/reply}
+    username: ${DB_USERNAME:reply}
+    password: ${DB_PASSWORD:reply}
+
+logging:
+  level:
+    org.hibernate.SQL: debug

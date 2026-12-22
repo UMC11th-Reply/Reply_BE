@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: reply
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # 테이블은 Flyway 마이그레이션으로만 변경한다
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
