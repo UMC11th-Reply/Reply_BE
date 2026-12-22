@@ -1,0 +1,121 @@
+# Reply BE
+
+Reply 백엔드 서버입니다. `main`은 기준 브랜치, `dev`는 작업을 모으는 GitHub 기본 브랜치입니다.
+
+## 기술 스택
+
+| 구분 | 사용 기술 |
+| --- | --- |
+| 언어·프레임워크 | Java 21, Spring Boot 4.2 |
+| DB | PostgreSQL 17, Spring Data JPA, Flyway |
+| 인증·검증 | Spring Security, Bean Validation |
+| API 문서 | springdoc-openapi (Swagger UI) |
+| 테스트·포맷 | JUnit 5, Testcontainers, Spotless |
+
+## 실행
+
+JDK 21과 Docker Desktop을 준비합니다.
+
+```sh
+docker compose up -d     # 로컬 DB 실행
+./gradlew bootRun        # 서버 실행 (Windows: .\gradlew.bat bootRun)
+```
+
+- 상태 확인: http://localhost:8080/actuator/health
+- API 문서: http://localhost:8080/swagger-ui.html
+
+기본 프로필은 `local`이고 `compose.yaml`의 DB에 연결합니다. `dev`, `prod`는 `SPRING_PROFILES_ACTIVE`로 선택하고 아래 환경변수를 주입합니다.
+
+| 환경변수 | 설명 |
+| --- | --- |
+| `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
+| `DB_USERNAME` | DB 사용자 |
+| `DB_PASSWORD` | DB 비밀번호 |
+
+비밀값, `.env`, Apple 키 파일은 커밋하지 않습니다.
+
+### 검사
+
+```sh
+./gradlew spotlessApply  # 포맷 자동 정리
+./gradlew build          # 포맷 검사, 빌드, 테스트 (Docker 실행 필요)
+```
+
+## 폴더 구조
+
+도메인별 계층형 구조이며 서버는 하나로 배포합니다.
+
+```
+src/main/java/com/umc/reply/
+├── domain/
+│   └── <도메인>/
+│       ├── controller/       # API, docs/에는 Swagger 설명
+│       ├── dto/              # request, response
+│       ├── entity/
+│       ├── enums/
+│       ├── exception/        # 도메인별 ErrorCode
+│       ├── repository/
+│       └── service/          # command(저장·수정·삭제), query(조회)
+└── global/
+    ├── config/
+    ├── security/
+    ├── swagger/
+    ├── response/             # 공통 응답
+    ├── exception/            # 공통 오류 처리
+    └── external/             # LLM·소셜 로그인·광고 연결(adapter)
+```
+
+`generation`에는 프롬프트를 두는 `prompt/`와 LLM 호출 인터페이스를 두는 `port/`가 더 있습니다.
+
+- 다른 도메인의 데이터는 상대 Repository가 아니라 Service를 통해 사용합니다.
+- LLM 등 외부 API는 DB 트랜잭션 밖에서 호출합니다.
+- Entity를 그대로 응답하지 않고 Response DTO로 바꿉니다.
+- 리뷰 원문, 답글, 토큰은 로그에 남기지 않습니다.
+
+### DB 변경
+
+테이블은 `src/main/resources/db/migration`의 Flyway 파일로만 변경합니다. 이미 공유한 파일은 수정하지 않고 `V2__add_usage_history.sql`처럼 새 파일을 추가합니다.
+
+### 공통 응답
+
+```json
+{ "success": true, "code": "SUCCESS", "message": "요청에 성공했습니다.", "data": {} }
+```
+
+실패하면 `success`가 `false`이고 `code`에 ErrorCode가 들어갑니다. 앱은 `message`가 아니라 `code`로 상황을 구분합니다.
+
+## 담당자
+
+| 담당자 | 기능 | 도메인 | 공통 담당 |
+| --- | --- | --- | --- |
+| 손성원 | 로그인·약관·설정·탈퇴 | `auth`, `member` | 인증 지원, Apple·카카오 |
+| 박시현 | 답글 기록 저장 | `reply` (저장) | Apple 서명 |
+| 김채연 | AI 답글·말투·안전 | `generation` | 서버 구조, API 명세, 서버 CI, LLM |
+| 김상우 | 가게·사용량·광고 | `store`, `usage` | DB 구조·ERD·마이그레이션, 배포 |
+| 이승준 | 기록 조회·리포트·알림·의견 | `reply` (조회·삭제), `report`, `notification`, `feedback` | 교차 QA 취합 |
+
+## 협업 규칙
+
+1. **Reply 개발 이슈** 양식으로 이슈를 만듭니다. 담당 파트는 `BE` 또는 `AI`를 선택합니다.
+2. `dev`에서 `feat/<기능ID>-<작업명>` 또는 `fix/<기능ID>-<작업명>` 브랜치를 만듭니다.
+3. `dev`로 PR을 올리고 템플릿의 모든 항목을 작성합니다. 관련 이슈에는 `Closes #12`를 한 줄로 적고, 머지 뒤에도 QA가 남으면 `Refs #12`를 씁니다.
+4. 관련 기능 팀원 1명의 승인, CI 통과, CodeRabbit 리뷰를 확인하고 머지합니다.
+
+### 커밋 메시지
+
+`<type>(<scope>): <변경 요약>` 형식을 사용합니다. `scope`는 `be`, `ai`이며 범위를 표시할 때만 붙입니다.
+
+| `type` | 사용 시점 |
+| --- | --- |
+| `feat`, `fix` | 기능 추가, 버그 수정 |
+| `refactor`, `style` | 동작 유지 구조 변경, 포맷 정리 |
+| `docs`, `test` | 문서, 테스트 변경 |
+| `build`, `ci`, `chore` | 빌드·의존성, 자동 검사, 기타 유지보수 |
+
+예시: `feat(be): 답글 기록 API 추가`, `fix(ai): 답글 생성 실패 응답 처리`
+
+### 이슈 상태와 Notion backlog
+
+열린 이슈에는 `status:todo` → `status:in-progress` → `status:review` 라벨 중 하나를 붙입니다. 동기화 워크플로가 Notion `backlog`에서 `[Reply_BE#12]`로 시작하는 카드의 상태를 `시작 전`, `진행 중`으로 갱신하고, 이슈를 닫으면 `완료`로 바꿉니다. 상태는 GitHub 이슈에서 변경하고 카드 제목의 접두어는 수정하지 않습니다.
+
+연결하려면 `backlog` 조회·추가·수정 권한이 있는 Notion 토큰을 Actions Secret `NOTION_TOKEN`으로 등록해야 합니다.
