@@ -114,8 +114,8 @@ src/main/java/com/umc/reply/
 
 예시: `feat(be): 답글 기록 API 추가`, `fix(ai): 답글 생성 실패 응답 처리`
 
-### 이슈 상태와 Notion backlog
+### 이슈 상태와 Notion 작업 티켓 관리
 
-열린 이슈에는 `status:todo` → `status:in-progress` → `status:review` 라벨 중 하나를 붙입니다. 동기화 워크플로가 Notion `backlog`에서 `[Reply_BE#12]`로 시작하는 카드의 상태를 `시작 전`, `진행 중`으로 갱신하고, 이슈를 닫으면 `완료`로 바꿉니다. 상태는 GitHub 이슈에서 변경하고 카드 제목의 접두어는 수정하지 않습니다.
+열린 이슈에는 `status:todo` → `status:in-progress` → `status:review` 라벨 중 하나를 붙입니다. 동기화 워크플로가 Notion `작업 티켓 관리`에서 `[Reply_BE#12]`로 시작하는 카드의 상태를 `시작 전`, `진행 중`으로 갱신하고, 이슈를 닫으면 `완료`로 바꿉니다. 작성자, 담당자(GitHub 아이디), 유형(작업 유형)도 함께 채웁니다. 상태는 GitHub 이슈에서 변경하고 카드 제목의 접두어는 수정하지 않습니다.
 
-연결하려면 `backlog` 조회·추가·수정 권한이 있는 Notion 토큰을 Actions Secret `NOTION_TOKEN`으로 등록해야 합니다.
+연결하려면 `작업 티켓 관리` 조회·추가·수정 권한이 있는 Notion 토큰을 Actions Secret `NOTION_TOKEN`으로 등록해야 합니다.
