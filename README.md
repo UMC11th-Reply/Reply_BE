@@ -97,7 +97,7 @@ src/main/java/com/umc/reply/
 ## 협업 규칙
 
 1. **Feature · Bug · Refactor · Task · Document** 양식 중 하나로 이슈를 만듭니다. 담당 파트는 `BE` 또는 `AI`를 선택합니다.
-2. `dev`에서 `feat/<기능ID>-<작업명>` 또는 `fix/<기능ID>-<작업명>` 브랜치를 만듭니다.
+2. 이슈를 먼저 만든 뒤 `dev`에서 `<유형>/<이슈번호>-<작업명>` 형식으로 브랜치를 만듭니다. 유형은 `feat`, `fix`, `docs`, `chore`를 사용합니다.
 3. `dev`로 PR을 올리고 템플릿의 모든 항목을 작성합니다. 관련 이슈에는 `Closes #12`를 한 줄로 적고, 머지 뒤에도 QA가 남으면 `Refs #12`를 씁니다.
 4. 관련 기능 팀원 1명의 승인, CI 통과, CodeRabbit 리뷰를 확인하고 머지합니다.
 
