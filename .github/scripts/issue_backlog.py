@@ -18,6 +18,7 @@ INTAKE_COMMENT = "<!-- reply-issue-intake -->"
 OWNER_SECTION = "담당자 GitHub ID"
 # "개발 환경" is what issues made with the old single form contain.
 ISSUE_KINDS = {"기능", "버그", "리팩터링", "작업", "문서", "개발 환경"}
+PR_TITLE = re.compile(r"\[(?:Feature|Bug|Refactor|Task|Document)\] \S")
 PR_SECTIONS = ("변경 내용", "관련 이슈", "참고 링크", "검증")
 REQUIRED_SECTIONS = (PART_SECTION, "작업 유형", OWNER_SECTION)  # the forms require the rest
 
@@ -242,6 +243,8 @@ def main():
         return request("https://api.github.com", gh_headers, method, path, payload)
 
     if sys.argv[1:] == ["check-pr"]:
+        if not PR_TITLE.match(event["pull_request"].get("title") or ""):
+            raise ValueError("PR 제목은 [Feature], [Bug], [Refactor], [Task], [Document] 중 하나로 시작하세요. 예: [Feature] 말투 선택 추가")
         numbers = pr_issue_numbers(event["pull_request"].get("body") or "")
         for number in sorted(numbers):
             issue = github("GET", f"/repos/{repository}/issues/{number}")
