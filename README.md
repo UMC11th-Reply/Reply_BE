@@ -14,7 +14,9 @@ Reply 백엔드 서버입니다. `main`은 기준 브랜치, `dev`는 작업을 
 
 ## 실행
 
-JDK 21과 Docker Desktop을 준비합니다.
+JDK 21과 Docker Desktop을 준비합니다. 주 버전은 `.java-version`, Gradle 도구 체인, CI에서 21로 맞춥니다.
+IntelliJ에서는 Project SDK와 Gradle JVM을 모두 JDK 21로 설정하고 Gradle Wrapper를 사용합니다.
+터미널에서는 `./gradlew --version`으로 JVM을 확인합니다.
 
 ```sh
 docker compose up -d     # 로컬 DB 실행
@@ -24,6 +26,11 @@ docker compose up -d     # 로컬 DB 실행
 - 상태 확인: http://localhost:8080/actuator/health
 - API 문서: http://localhost:8080/swagger-ui.html
 
+Swagger UI에서 태그를 검색할 수 있습니다. **Authorize**에서 Bearer 접두어 없이 토큰 값만 입력합니다.
+이 설정은 요청 헤더를 구성합니다. 토큰 발급·검증은 아직 구현 전이며 운영 환경에서는 문서를 비활성화합니다.
+
+### 환경변수
+
 기본 프로필은 `local`이고 `compose.yaml`의 DB에 연결합니다. `dev`, `prod`는 `SPRING_PROFILES_ACTIVE`로 선택하고 아래 환경변수를 주입합니다.
 
 | 환경변수 | 설명 |
@@ -32,9 +39,25 @@ docker compose up -d     # 로컬 DB 실행
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
 
+로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고
+IntelliJ 실행 구성의 환경변수 파일로 지정합니다. Gradle은 `.env`를 자동으로 읽지 않습니다.
+macOS 터미널에서는 직접 작성하고 신뢰하는 파일만 다음과 같이 불러옵니다.
+
+```sh
+cp -n .env.example .env
+# 필요한 값을 수정한 뒤 실행
+(set -a && . ./.env && ./gradlew bootRun)
+```
+
+`DB_*`는 서버의 접속 설정입니다. 변경해도 Compose의 PostgreSQL 계정은 바뀌지 않습니다.
 비밀값, `.env`, Apple 키 파일은 커밋하지 않습니다.
 
-### 검사
+### 포맷과 검사
+
+편집기의 EditorConfig 지원을 켜면 `.editorconfig`의 들여쓰기와 줄바꿈을 적용합니다.
+Java 포맷은 Spotless의 Google Java Format(AOSP)을 기준으로 합니다.
+IntelliJ에서 저장 시 자동 정렬하려면 google-java-format 플러그인을 AOSP로 설정하고
+Actions on Save에서 Reformat code를 켭니다. PR 전에는 아래 명령으로 확인합니다.
 
 ```sh
 ./gradlew spotlessApply  # 포맷 자동 정리
