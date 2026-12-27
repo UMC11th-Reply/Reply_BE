@@ -36,6 +36,10 @@ out/
 ### VS Code ###
 .vscode/
 
+### Python ###
+__pycache__/
+*.pyc
+
 ### Secrets ###
 .env
 .env.*

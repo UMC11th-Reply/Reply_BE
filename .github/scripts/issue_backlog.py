@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 
 STATUS_LABELS = ("status:todo", "status:in-progress", "status:review")
 PART_SECTION = "담당 파트"
+FEATURE_SECTION = "기능 ID"
+FEATURE_ID_PATTERN = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*|공통")
 PART_LABELS = {"BE": "part:be", "AI": "part:ai"}
 DOMAIN_SECTION = "작업 도메인"
 DOMAIN_LABELS = ("auth", "member", "store", "reply", "generation", "usage", "feedback", "notification", "report", "global", "infra", "db")
@@ -275,9 +277,22 @@ def main():
         return
 
     if sys.argv[1:] == ["check-pr"]:
-        if not PR_TITLE.match(event["pull_request"].get("title") or ""):
+        pull_request = event["pull_request"]
+        if not PR_TITLE.match(pull_request.get("title") or ""):
             raise ValueError("PR 제목은 [Feature], [Bug], [Refactor], [Task], [Document] 중 하나로 시작하세요. 예: [Feature] 말투 선택 추가")
-        numbers = pr_issue_numbers(event["pull_request"].get("body") or "")
+        branch = pull_request["head"]["ref"]
+        match = re.fullmatch(r"(?:feat|fix|docs|chore|refactor)/([1-9][0-9]*)-([^/,\s]+)", branch)
+        if not match:
+            raise ValueError("작업 브랜치는 유형/이슈번호-기능ID-작업명 형식을 사용하세요. 예: feat/12-C103-reply-tone")
+
+        numbers = pr_issue_numbers(pull_request.get("body") or "")
+        branch_issue = match.group(1)
+        if branch_issue not in numbers:
+            raise ValueError(
+                f"브랜치의 이슈 #{branch_issue}를 PR 관련 이슈에 "
+                f"Closes #{branch_issue} 또는 Refs #{branch_issue}로 적으세요."
+            )
+
         for number in sorted(numbers):
             issue = github("GET", f"/repos/{repository}/issues/{number}")
             if "pull_request" in issue:
@@ -285,6 +300,35 @@ def main():
             missing = missing_requirements(issue)
             if missing:
                 raise ValueError(f"이슈 #{number} 필수 항목 누락: {', '.join(missing)}")
+            if number == branch_issue:
+                sections = issue_sections(issue)
+                feature_id = sections.get(FEATURE_SECTION, "")
+                if feature_id in {"", "_No response_"}:
+                    if sections["작업 유형"] in {"기능", "버그"}:
+                        raise ValueError(f"이슈 #{number}의 기능 ID를 입력하세요. 공통 기능이라면 공통을 입력하세요.")
+                    feature_id = "공통"
+                feature_ids = [value.strip() for value in feature_id.split(",")]
+                if not all(FEATURE_ID_PATTERN.fullmatch(value) for value in feature_ids):
+                    raise ValueError(
+                        f"이슈 #{number}의 기능 ID를 수정해 주세요. "
+                        "대표 ID 한 개를 공백 없이 입력하세요. 예시는 C103 또는 NAV-1입니다."
+                    )
+                feature_and_name = match.group(2)
+                # F101과 F101-0이 모두 있으면 더 긴 ID를 먼저 해석한다.
+                branch_feature = max(
+                    (
+                        value for value in feature_ids
+                        if feature_and_name == value or feature_and_name.startswith(f"{value}-")
+                    ),
+                    key=len,
+                    default=None,
+                )
+                if branch_feature is None or feature_and_name in {branch_feature, f"{branch_feature}-"}:
+                    raise ValueError(
+                        f"이슈 #{number}의 기능 ID 중 하나({', '.join(feature_ids)})를 "
+                        "작업 브랜치에 사용하세요. "
+                        f"형식 예시는 유형/{number}-{feature_ids[0]}-작업명입니다."
+                    )
         return
 
     issue_number = int(os.environ["ISSUE_NUMBER"])
