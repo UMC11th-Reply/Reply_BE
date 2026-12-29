@@ -34,7 +34,7 @@ Swagger UI에서 태그를 검색할 수 있습니다. **Authorize**에서 Beare
 소셜 로그인 없이 API를 테스트할 때 씁니다. `local`, `dev`에서만 동작하고 `prod`에는 없습니다.
 
 1. Swagger UI의 **개발용**에서 `POST /api/v1/dev/token`에 `{ "memberId": 1 }`을 보냅니다.
-2. 응답의 `accessToken`을 **Authorize**에 넣고 API를 실행합니다. 1시간 동안 쓸 수 있습니다.
+2. 응답의 `accessToken`을 **Authorize**에 넣고 API를 실행합니다. 1시간 동안 쓸 수 있고, 로컬 서버를 다시 켜면 새로 받아야 합니다.
 
 Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호를 받습니다. 토큰은 회원이 DB에 있는지 확인하지 않고 만듭니다.
 `dev` 서버의 개발용 토큰은 누구나 받을 수 있으므로 가짜 데이터만 넣습니다.

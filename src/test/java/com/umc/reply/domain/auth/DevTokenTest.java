@@ -13,6 +13,7 @@ import com.umc.reply.global.security.AccessTokenProvider;
 import com.umc.reply.global.security.LoginMemberId;
 import com.umc.reply.global.security.SecurityConfig;
 import java.time.Instant;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -92,7 +93,8 @@ class DevTokenTest {
     @DisplayName("다른 키로 서명한 토큰은 COMMON_UNAUTHORIZED 응답을 받는다")
     void forgedToken() throws Exception {
         // given
-        JwtEncoder forger = new SecurityConfig(null).jwtEncoder(FORGING_SECRET);
+        SecurityConfig config = new SecurityConfig(null);
+        JwtEncoder forger = config.jwtEncoder(config.jwtSecretKey(FORGING_SECRET));
         String token = tokenExpiringAt(forger, Instant.now().plusSeconds(60));
 
         // when & then
@@ -105,19 +107,75 @@ class DevTokenTest {
     @DisplayName("32바이트보다 짧은 비밀키는 거부한다")
     void shortSecret() {
         // when & then
-        assertThatThrownBy(() -> new SecurityConfig(null).jwtDecoder("short"))
+        assertThatThrownBy(() -> new SecurityConfig(null).jwtSecretKey("short"))
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    @DisplayName("만료된 토큰이 붙어 있어도 개발용 토큰을 새로 받는다")
+    void devTokenWithExpiredToken() throws Exception {
+        // given
+        String token = tokenExpiringAt(jwtEncoder, Instant.now().minusSeconds(5));
+
+        // when & then
+        mockMvc.perform(
+                        post("/api/v1/dev/token")
+                                .header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"memberId\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("회원 번호가 없거나 숫자가 아닌 토큰은 COMMON_UNAUTHORIZED 응답을 받는다")
+    void invalidSubject() throws Exception {
+        Instant later = Instant.now().plusSeconds(60);
+
+        expectUnauthorized(token(jwtEncoder, claims -> claims.subject("abc").expiresAt(later)));
+        expectUnauthorized(token(jwtEncoder, claims -> claims.expiresAt(later)));
+    }
+
+    @Test
+    @DisplayName("만료 시각이 없는 토큰은 COMMON_UNAUTHORIZED 응답을 받는다")
+    void missingExpiration() throws Exception {
+        expectUnauthorized(token(jwtEncoder, claims -> claims.subject("1")));
+    }
+
+    @Test
+    @DisplayName("아직 쓸 수 없는 토큰은 만료가 아니라 COMMON_UNAUTHORIZED 응답을 받는다")
+    void notStarted() throws Exception {
+        Instant now = Instant.now();
+
+        expectUnauthorized(
+                token(
+                        jwtEncoder,
+                        claims ->
+                                claims.subject("1")
+                                        .notBefore(now.plusSeconds(60))
+                                        .expiresAt(now.plusSeconds(120))));
+    }
+
+    private void expectUnauthorized(String token) throws Exception {
+        mockMvc.perform(get("/test/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
+    }
+
     private String tokenExpiringAt(JwtEncoder encoder, Instant expiresAt) {
-        JwtClaimsSet claims =
-                JwtClaimsSet.builder()
-                        .subject("1")
-                        .issuedAt(expiresAt.minusSeconds(3600))
-                        .expiresAt(expiresAt)
-                        .build();
+        return token(
+                encoder,
+                claims ->
+                        claims.subject("1")
+                                .issuedAt(expiresAt.minusSeconds(3600))
+                                .expiresAt(expiresAt));
+    }
+
+    private String token(JwtEncoder encoder, Consumer<JwtClaimsSet.Builder> customizer) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder();
+        customizer.accept(claims);
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
     }
 
     @RestController
