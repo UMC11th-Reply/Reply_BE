@@ -32,6 +32,31 @@ class ToneSampleContentTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "앞으로 10번도 더 방문해 주세요!",
+                "감사합니다! 앞으로 10번도 더 방문해 주세요!",
+                "서비스로 2개 더 드렸어요.",
+                "앞으로 10 번 더 방문해 주세요!"
+            })
+    void keepsOrdinaryPhrasesWithNumbers(String content) {
+        assertThat(ToneSampleContent.clean(content)).isEqualTo(content);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "서울시 예시구 예시로 123",
+                "예시로12길 34-5 101동 203호",
+                "예시동 12번지",
+                "예시길 23에 위치합니다.",
+                "주소: 예시로 17"
+            })
+    void removesAddressButKeepsFollowingSentence(String address) {
+        assertThat(ToneSampleContent.clean(address + "\n감사합니다!")).isEqualTo("감사합니다!");
+    }
+
     @Test
     void removesIdentifiersButKeepsTheReply() {
         assertThat(ToneSampleContent.clean("예시님 주문번호: 12345 감사합니다. 010-0000-0000"))

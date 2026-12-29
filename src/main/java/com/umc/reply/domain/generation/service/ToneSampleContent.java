@@ -15,8 +15,14 @@ final class ToneSampleContent {
             Pattern.compile(
                     "(?:주문\\s*번호|닉네임)\\s*[:：#]?\\s*[\\p{L}\\d_.@+-]+"
                             + "|[\\w.+-]*@[\\p{L}\\d_.-]+"
-                            + "|(?:주소\\s*[:：]\\s*|(?:[가-힣]+(?:시|군|구|도)\\s+)*[가-힣\\d]+(?:로|길|동)\\s*\\d+)[^,\\n]*"
+                            + "|주소\\h*[:：][^,\\r\\n]*"
                             + "|(?<![\\p{L}\\d_])(?!(?:고객|손|사장)님)[\\p{L}\\d_]+님");
+    // '앞으로 10 번', '서비스로 2개' 같은 일반 문구와 도로명·지번을 구분한다.
+    private static final Pattern ADDRESS =
+            Pattern.compile(
+                    "(?<![\\p{L}\\d_])(?:[가-힣]+(?:시|군|구|도)\\h+)*"
+                            + "(?!앞으로\\h*\\d)[가-힣\\d]+(?:로|길|동)\\h*\\d++(?:-\\d++)?+"
+                            + "(?=번지|[층호동]|입니다|으?로|에|[^\\p{L}\\d]|$)[^,\\r\\n]*");
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");
 
     private ToneSampleContent() {}
@@ -28,6 +34,7 @@ final class ToneSampleContent {
         }
         String masked = PHONE.matcher(input).replaceAll(" ");
         masked = IDENTIFIER.matcher(masked).replaceAll(" ");
+        masked = ADDRESS.matcher(masked).replaceAll(" ");
         String content = WHITESPACE.matcher(masked).replaceAll(" ").strip();
         if (content.isEmpty()) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
