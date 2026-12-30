@@ -2,6 +2,7 @@ package com.umc.reply.domain.store.dto.request;
 
 import com.umc.reply.domain.store.enums.ReviewApp;
 import com.umc.reply.domain.store.enums.StoreCategory;
+import com.umc.reply.global.validation.NoNullCharacter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,6 +17,7 @@ public record StoreUpdateRequest(
         @Schema(description = "가게 이름. category가 비어 있으면 같이 보냄", example = "리플리 카페", maxLength = 20)
                 @Size(min = 1, message = "비워 둘 수 없습니다.")
                 @CodePointLength(max = 20, message = "20자까지 쓸 수 있습니다.")
+                @NoNullCharacter
                 String name,
         @Schema(description = "업종. 바꾸면 reviewApps도 같이 보냄", example = "CAFE") StoreCategory category,
         @Schema(description = "리뷰 받는 앱. 업종에 맞는 앱만", example = "[\"BAEMIN\"]")
@@ -24,18 +26,21 @@ public record StoreUpdateRequest(
         @Schema(description = "메뉴 전체. 50개까지", example = "[\"아메리카노\"]")
                 List<
                                 @NotBlank(message = "비워 둘 수 없습니다.")
-                                @CodePointLength(max = 20, message = "20자까지 쓸 수 있습니다.") String>
+                                @CodePointLength(max = 20, message = "20자까지 쓸 수 있습니다.")
+                                @NoNullCharacter String>
                         menus,
         @Schema(description = "연락처. 빈 문자열이면 지움", example = "000-0000-0000")
                 @Pattern(regexp = "[0-9-]{0,14}", message = "숫자와 하이픈만 14자까지 쓸 수 있습니다.")
                 String contact,
         @Schema(description = "보상 정책. 빈 문자열이면 지움", example = "다음 주문 때 챙겨 드려요", maxLength = 50)
                 @CodePointLength(max = 50, message = "50자까지 쓸 수 있습니다.")
+                @NoNullCharacter
                 String rewardPolicy,
         @Schema(description = "금지어 전체. 50개까지", example = "[\"무조건\"]")
                 List<
                                 @NotBlank(message = "비워 둘 수 없습니다.")
-                                @CodePointLength(max = 15, message = "15자까지 쓸 수 있습니다.") String>
+                                @CodePointLength(max = 15, message = "15자까지 쓸 수 있습니다.")
+                                @NoNullCharacter String>
                         bannedWords,
         @Schema(description = "답글에 공지 넣기") Boolean noticeEnabled) {
 

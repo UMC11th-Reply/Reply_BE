@@ -64,6 +64,10 @@ class StoreControllerTest {
                     {"contact":"123456789012345"}           | contact
                     {"rewardPolicy":"123456789012345678901234567890123456789012345678901"} | rewardPolicy
                     {"bannedWords":["1234567890123456"]}    | bannedWords[0]
+                    {"name":"가\\u0000게"}                 | name
+                    {"rewardPolicy":"가\\u0000"}           | rewardPolicy
+                    {"menus":["라떼","가\\u0000"]}         | menus[1]
+                    {"bannedWords":["가\\u0000"]}          | bannedWords[0]
                     """)
     void invalidField(String body, String field) throws Exception {
         mockMvc.perform(patchStore(body))
