@@ -3,6 +3,7 @@ package com.umc.reply.domain.usage.service.query;
 import com.umc.reply.domain.usage.dto.response.UsageResponse;
 import com.umc.reply.domain.usage.entity.MonthlyUsage;
 import com.umc.reply.domain.usage.repository.MonthlyUsageRepository;
+import com.umc.reply.domain.usage.repository.UsageHistoryRepository;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.time.Clock;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsageQueryService {
 
     private final MonthlyUsageRepository monthlyUsageRepository;
+    private final UsageHistoryRepository usageHistoryRepository;
     private final Clock clock;
 
     /** 이번 달 첫 조회면 기본 횟수로 한 줄을 만들기 때문에 읽기 전용이 아니다. */
@@ -28,7 +30,7 @@ public class UsageQueryService {
                         .findByMemberIdAndYearMonth(memberId, yearMonth)
                         .or(() -> create(memberId, yearMonth))
                         .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-        return UsageResponse.of(usage, monthlyUsageRepository.countByDate(usage.getId()));
+        return UsageResponse.of(usage, usageHistoryRepository.countByDate(usage.getId()));
     }
 
     private Optional<MonthlyUsage> create(long memberId, String yearMonth) {

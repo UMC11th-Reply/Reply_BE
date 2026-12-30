@@ -39,8 +39,14 @@ import tools.jackson.databind.json.JsonMapper;
 public class SecurityConfig {
 
     private static final String DEV_TOKEN_PATH = "/api/v1/dev/token";
+    private static final String AD_CALLBACK_PATH = "/api/v1/ads/rewards/callback";
     private static final String[] PUBLIC_PATHS = {
-        "/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", DEV_TOKEN_PATH
+        "/actuator/health",
+        "/swagger-ui.html",
+        "/swagger-ui/**",
+        "/v3/api-docs/**",
+        DEV_TOKEN_PATH,
+        AD_CALLBACK_PATH
     };
 
     private final JsonMapper jsonMapper;

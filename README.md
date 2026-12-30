@@ -49,6 +49,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
+| `ADMOB_AD_UNIT_IDS` | 보상형 광고 단위 번호(`ca-app-pub-…/` 뒤의 숫자). 쉼표로 여러 개. 비어 있으면 광고 보상을 주지 않습니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고
 IntelliJ 실행 구성의 환경변수 파일로 지정합니다. Gradle은 `.env`를 자동으로 읽지 않습니다.
