@@ -27,6 +27,14 @@ public class GlobalExceptionHandler {
         return toResponse(e.getErrorCode());
     }
 
+    @ExceptionHandler(InvalidInputException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleInvalidInput(
+            InvalidInputException e) {
+        ErrorCode errorCode = e.getErrorCode();
+        return ResponseEntity.status(errorCode.getStatus())
+                .body(ApiResponse.failure(errorCode, e.getErrors()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(
             MethodArgumentNotValidException e) {
