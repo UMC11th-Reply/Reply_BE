@@ -251,10 +251,15 @@ class StoreApiTest {
     @DisplayName("다른 회원의 가게는 바뀌지 않는다")
     void otherMember() throws Exception {
         // given
-        patchStore(CAFE);
+        long otherMemberId = memberId;
         createMemberWithEmptyStore();
 
-        // when & then
+        // when
+        patchStore(CAFE).andExpect(status().isOk());
+
+        // then
+        getStore().andExpect(jsonPath("$.data.name").isNotEmpty());
+        memberId = otherMemberId;
         getStore().andExpect(jsonPath("$.data.name").isEmpty());
     }
 
