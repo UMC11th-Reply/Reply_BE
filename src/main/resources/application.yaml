@@ -24,3 +24,7 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
     persist-authorization: false
+
+reply:
+  jwt:
+    secret: ${JWT_SECRET}

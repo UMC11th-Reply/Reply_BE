@@ -27,7 +27,17 @@ docker compose up -d     # 로컬 DB 실행
 - API 문서: http://localhost:8080/swagger-ui.html
 
 Swagger UI에서 태그를 검색할 수 있습니다. **Authorize**에서 Bearer 접두어 없이 토큰 값만 입력합니다.
-이 설정은 요청 헤더를 구성합니다. 토큰 발급·검증은 아직 구현 전이며 운영 환경에서는 문서를 비활성화합니다.
+운영 환경에서는 문서를 비활성화합니다.
+
+### 개발용 토큰
+
+소셜 로그인 없이 API를 테스트할 때 씁니다. `local`, `dev`에서만 동작하고 `prod`에는 없습니다.
+
+1. Swagger UI의 **개발용**에서 `POST /api/v1/dev/token`에 `{ "memberId": 1 }`을 보냅니다.
+2. 응답의 `accessToken`을 **Authorize**에 넣고 API를 실행합니다. 1시간 동안 쓸 수 있고, 로컬 서버를 다시 켜면 새로 받아야 합니다.
+
+Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호를 받습니다. 토큰은 회원이 DB에 있는지 확인하지 않고 만듭니다.
+`dev` 서버의 개발용 토큰은 누구나 받을 수 있으므로 가짜 데이터만 넣습니다.
 
 ### 환경변수
 
@@ -38,6 +48,7 @@ Swagger UI에서 태그를 검색할 수 있습니다. **Authorize**에서 Beare
 | `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
+| `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고
 IntelliJ 실행 구성의 환경변수 파일로 지정합니다. Gradle은 `.env`를 자동으로 읽지 않습니다.
