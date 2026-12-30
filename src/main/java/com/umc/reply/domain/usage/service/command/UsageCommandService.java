@@ -50,7 +50,7 @@ public class UsageCommandService {
                 .ifPresent(usageId -> {
                     if (usageHistoryRepository.existsChargedForSameReview(usageId, generationId)) {
                         giveBack(usageId, generationId);
-                    } else if (finish(generationId, UsageStatus.CONFIRMED)) {
+                    } else if (finish(usageId, generationId, UsageStatus.CONFIRMED)) {
                         usageHistoryRepository.increaseDailyReplyCount(LocalDate.now(clock));
                     }
                 });
@@ -96,12 +96,12 @@ public class UsageCommandService {
     }
 
     private void giveBack(long usageId, long generationId) {
-        if (finish(generationId, UsageStatus.CANCELED)) {
+        if (finish(usageId, generationId, UsageStatus.CANCELED)) {
             monthlyUsageRepository.giveBack(usageId);
         }
     }
 
-    private boolean finish(long generationId, UsageStatus status) {
-        return usageHistoryRepository.finish(generationId, status.name()) == 1;
+    private boolean finish(long usageId, long generationId, UsageStatus status) {
+        return usageHistoryRepository.finish(usageId, generationId, status.name()) == 1;
     }
 }

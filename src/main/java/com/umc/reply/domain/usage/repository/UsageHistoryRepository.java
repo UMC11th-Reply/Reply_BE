@@ -48,16 +48,18 @@ public interface UsageHistoryRepository extends JpaRepository<UsageHistory, Long
             nativeQuery = true)
     int reserve(long monthlyUsageId, long generationId, Instant now);
 
-    /** 잡아 둔 횟수만 바꾼다. 이미 확정했거나 돌려줬으면 0이다. */
+    /** 그 달에 잡아 둔 횟수만 바꾼다. 이미 확정했거나 돌려줬거나 다른 달에 다시 잡았으면 0이다. */
     @Modifying
     @Query(
             value =
                     """
                     UPDATE usage_history SET status = :status
-                    WHERE generation_id = :generationId AND status = 'RESERVED'
+                    WHERE generation_id = :generationId
+                      AND monthly_usage_id = :monthlyUsageId
+                      AND status = 'RESERVED'
                     """,
             nativeQuery = true)
-    int finish(long generationId, String status);
+    int finish(long monthlyUsageId, long generationId, String status);
 
     /** 관리자 화면의 '오늘 생성된 답글'. */
     @Modifying

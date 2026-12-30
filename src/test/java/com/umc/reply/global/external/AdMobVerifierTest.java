@@ -170,13 +170,17 @@ class AdMobVerifierTest {
     }
 
     @Test
-    @DisplayName("공개 키를 못 받으면 오류를 내서 광고사가 다시 보내게 한다")
+    @DisplayName("공개 키를 못 받으면 오류를 내서 다시 보내게 하고, 0.5초 동안은 다시 받지 않는다")
     void keyServerDown() throws Exception {
         String valid = signed(CONTENT, CONTENT);
         keyServerStatus = 503;
-        assertThatThrownBy(() -> verifier.verify(valid)).isInstanceOf(RuntimeException.class);
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> verifier.verify(valid)).isInstanceOf(RuntimeException.class);
+        }
+        assertThat(fetchCount).hasValue(1);
 
         keyServerStatus = 200;
+        now = now.plusMillis(500);
         assertThat(verifier.verify(valid)).isPresent();
     }
 

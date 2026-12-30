@@ -23,14 +23,16 @@ public class AdMobKeyClient {
 
     private static final Duration MAX_AGE = Duration.ofHours(24);
     private static final Duration MIN_REFRESH_INTERVAL = Duration.ofMinutes(1);
+    // AdMob은 실패하면 1초 간격으로 다시 보내므로 그보다 짧게 쉰다.
+    private static final Duration FAILURE_INTERVAL = Duration.ofMillis(500);
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
 
     private final String keyUrl;
     private final Clock clock;
     private final RestClient restClient;
 
-    private Map<Long, PublicKey> keys = Map.of();
-    private Instant fetchedAt = Instant.EPOCH;
+    private volatile CachedKeys cached = new CachedKeys(Map.of(), Instant.EPOCH);
+    private Instant failedAt = Instant.EPOCH;
 
     public AdMobKeyClient(@Value("${reply.admob.key-url}") String keyUrl, Clock clock) {
         this.keyUrl = keyUrl;
@@ -41,15 +43,40 @@ public class AdMobKeyClient {
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
-    /** 모르는 키 번호면 키가 바뀐 것일 수 있어 다시 받는다. 가짜 요청이 몰려도 1분에 한 번만 받는다. */
-    public synchronized Optional<PublicKey> find(long keyId) {
-        Duration age = Duration.between(fetchedAt, clock.instant());
-        boolean unknown = !keys.containsKey(keyId) && age.compareTo(MIN_REFRESH_INTERVAL) >= 0;
-        if (unknown || age.compareTo(MAX_AGE) >= 0) {
-            keys = fetch();
-            fetchedAt = clock.instant();
+    /** 받아 둔 키는 기다리지 않고 바로 돌려준다. */
+    public Optional<PublicKey> find(long keyId) {
+        CachedKeys current = cached;
+        if (current.keys().containsKey(keyId) && age(current).compareTo(MAX_AGE) < 0) {
+            return Optional.of(current.keys().get(keyId));
         }
-        return Optional.ofNullable(keys.get(keyId));
+        return refreshAndFind(keyId);
+    }
+
+    /** 모르는 키 번호면 키가 바뀐 것일 수 있어 다시 받는다. 가짜 요청이 몰려도 1분에 한 번만 받는다. */
+    private synchronized Optional<PublicKey> refreshAndFind(long keyId) {
+        Duration age = age(cached);
+        boolean unknown =
+                !cached.keys().containsKey(keyId) && age.compareTo(MIN_REFRESH_INTERVAL) >= 0;
+        if (unknown || age.compareTo(MAX_AGE) >= 0) {
+            refresh();
+        }
+        return Optional.ofNullable(cached.keys().get(keyId));
+    }
+
+    private void refresh() {
+        if (Duration.between(failedAt, clock.instant()).compareTo(FAILURE_INTERVAL) < 0) {
+            throw new IllegalStateException("AdMob 공개 키를 방금 받지 못했습니다.");
+        }
+        try {
+            cached = new CachedKeys(fetch(), clock.instant());
+        } catch (RuntimeException e) {
+            failedAt = clock.instant();
+            throw e;
+        }
+    }
+
+    private Duration age(CachedKeys keys) {
+        return Duration.between(keys.fetchedAt(), clock.instant());
     }
 
     private Map<Long, PublicKey> fetch() {
@@ -70,6 +97,8 @@ public class AdMobKeyClient {
             throw new IllegalStateException("AdMob 공개 키를 읽지 못했습니다.", e);
         }
     }
+
+    private record CachedKeys(Map<Long, PublicKey> keys, Instant fetchedAt) {}
 
     private record KeyList(List<Key> keys) {}
 

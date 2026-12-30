@@ -2,6 +2,7 @@ package com.umc.reply;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -16,12 +17,14 @@ import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.external.ad.AdMobReward;
 import com.umc.reply.global.external.ad.AdMobVerifier;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -38,6 +41,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "reply.admob.ad-unit-ids=123,456")
@@ -50,6 +54,7 @@ class UsageCommandTest {
     @Autowired private UsageQueryService usageQueryService;
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
+    @Autowired private TransactionTemplate transactionTemplate;
     @MockitoBean private AdMobVerifier adMobVerifier;
     @MockitoBean private Clock clock;
 
@@ -272,6 +277,39 @@ class UsageCommandTest {
     }
 
     @Test
+    @DisplayName("반환이 늦어진 사이 다음 달에 다시 예약하면 두 달의 횟수를 모두 그대로 둔다")
+    void lateCancelAfterNextMonthReserve() throws Exception {
+        // given
+        use("다른 리뷰");
+        long id = generation("리뷰");
+        usageCommandService.reserve(memberId, id);
+        usageCommandService.cancel(id);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            // when: 12월 줄을 잠가 두 번째 반환을 기다리게 하고, 그 사이 1월에 다시 예약한다
+            Future<?> lateCancel =
+                    transactionTemplate.execute(status -> {
+                        jdbc.sql("SELECT id FROM monthly_usage WHERE member_id = ? FOR UPDATE")
+                                .param(memberId)
+                                .query(Long.class)
+                                .single();
+                        Future<?> waiting = executor.submit(() -> usageCommandService.cancel(id));
+                        awaitLockWait();
+                        setNow("2027-01-01T00:00:00+09:00");
+                        runInOtherThread(() -> usageCommandService.reserve(memberId, id));
+                        return waiting;
+                    });
+            lateCancel.get();
+        }
+
+        // then
+        assertThat(usage().usedCount()).isEqualTo(1);
+        assertThat(usage().dailyCounts()).hasSize(1);
+        setNow("2026-12-30T12:00:00+09:00");
+        assertThat(usage().usedCount()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("다시 가입한 회원은 전에 쓴 횟수와 광고로 받은 횟수를 이어받는다")
     void carryOver() {
         // when
@@ -363,6 +401,16 @@ class UsageCommandTest {
             }
         }
         return succeeded;
+    }
+
+    private void awaitLockWait() {
+        String waiting = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'";
+        await().atMost(Duration.ofSeconds(5))
+                .until(() -> jdbc.sql(waiting).query(Long.class).single() > 0);
+    }
+
+    private static void runInOtherThread(Runnable action) {
+        CompletableFuture.runAsync(action).join();
     }
 
     private void use(String review) {
