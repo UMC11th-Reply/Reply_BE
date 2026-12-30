@@ -11,6 +11,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate # 테이블은 Flyway 마이그레이션으로만 변경한다
+  jackson: # 정수 칸의 소수나 코드 칸의 숫자를 다른 값으로 바꾸지 않고 400으로 답한다
+    deserialization:
+      accept-float-as-int: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
 
 management:
   endpoints:

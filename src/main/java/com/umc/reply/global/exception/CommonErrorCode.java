@@ -17,6 +17,7 @@ public enum CommonErrorCode implements ErrorCode {
             HttpStatus.UNSUPPORTED_MEDIA_TYPE,
             "COMMON_UNSUPPORTED_MEDIA_TYPE",
             "지원하지 않는 데이터 형식입니다."),
+    DUPLICATE_REQUEST(HttpStatus.CONFLICT, "COMMON_DUPLICATE_REQUEST", "같은 요청 키로 다른 내용을 보냈습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_INTERNAL_ERROR", "서버 오류가 발생했습니다.");
 
     private final HttpStatus status;
