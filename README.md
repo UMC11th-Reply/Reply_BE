@@ -108,7 +108,9 @@ src/main/java/com/umc/reply/
 
 ### DB 변경
 
-테이블은 `src/main/resources/db/migration`의 Flyway 파일로만 변경합니다. 이미 공유한 파일은 수정하지 않고 `V2__add_usage_history.sql`처럼 새 파일을 추가합니다.
+테이블은 `src/main/resources/db/migration`의 Flyway 파일로만 변경합니다. 이미 공유한 파일은 수정하지 않고 `V20261230_2350__create_tables.sql`처럼 날짜와 시간을 붙인 새 파일을 추가합니다.
+
+`local`, `dev`에서는 `db/testdata`도 실행해 1번 회원과 빈 가게를 넣습니다. `prod`에는 들어가지 않습니다.
 
 ### 공통 응답
 
