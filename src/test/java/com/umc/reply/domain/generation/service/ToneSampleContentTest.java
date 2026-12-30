@@ -27,6 +27,7 @@ class ToneSampleContentTest {
                 "주문번호 ABC-001",
                 "주소: 예시로 17",
                 "연락처 010 0000 0000",
+                "owner@예시로123.com",
                 "owner@example.com"
             })
     void rejectsBlankOrOnlyPersonalInformation(String content) {
@@ -66,6 +67,12 @@ class ToneSampleContentTest {
     @Test
     void keepsOrdinaryPhraseAcrossLineBreak() {
         assertThat(ToneSampleContent.clean("앞으로\n10 번")).isEqualTo("앞으로 10 번");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"owner@예시로123.com", "닉네임: 홍길동123", "주문번호: 예시로123"})
+    void removesIdentifiersContainingAddressLikeText(String identifier) {
+        assertThat(ToneSampleContent.clean(identifier + " 감사합니다!")).isEqualTo("감사합니다!");
     }
 
     @Test
