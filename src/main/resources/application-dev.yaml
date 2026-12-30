@@ -1,4 +1,8 @@
 # 팀 공용 테스트 서버. DB 접속 정보는 환경변수로 주입한다.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata
+
 logging:
   level:
     root: info
