@@ -22,6 +22,8 @@ class ToneSampleContentTest {
                 "   ",
                 "010-0000-0000",
                 "닉네임: 예시123",
+                "예시로\n123",
+                "주소: 예시로\n123",
                 "주문번호 ABC-001",
                 "주소: 예시로 17",
                 "연락처 010 0000 0000",
@@ -48,6 +50,10 @@ class ToneSampleContentTest {
     @ValueSource(
             strings = {
                 "서울시 예시구 예시로 123",
+                "예시로 123",
+                "예시로\n123",
+                "서울시\r\n예시구 예시길\r\n34-5",
+                "주소: 예시로\n123",
                 "예시로12길 34-5 101동 203호",
                 "예시동 12번지",
                 "예시길 23에 위치합니다.",
@@ -55,6 +61,11 @@ class ToneSampleContentTest {
             })
     void removesAddressButKeepsFollowingSentence(String address) {
         assertThat(ToneSampleContent.clean(address + "\n감사합니다!")).isEqualTo("감사합니다!");
+    }
+
+    @Test
+    void keepsOrdinaryPhraseAcrossLineBreak() {
+        assertThat(ToneSampleContent.clean("앞으로\n10 번")).isEqualTo("앞으로 10 번");
     }
 
     @Test
