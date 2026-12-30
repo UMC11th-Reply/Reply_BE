@@ -136,6 +136,7 @@ class NoticeApiTest {
             textBlock =
                     """
                     {"content":" ","insertion":"WHEN_RELATED","pinned":true}   | content
+                    {"content":"가\\u0000","insertion":"WHEN_RELATED","pinned":true} | content
                     {"content":"12345678901234567890123456789012345678901","insertion":"WHEN_RELATED","pinned":true} | content
                     {"content":"공지","pinned":true}                           | insertion
                     {"content":"공지","insertion":"WHEN_RELATED"}              | pinned
@@ -261,6 +262,7 @@ class NoticeApiTest {
                 .andExpect(status().isOk());
         expectInvalid(update(id, "{\"startDate\":\"2027-01-01\"}"), "startDate");
         expectInvalid(update(id, "{\"endDate\":\"2027-01-01\"}"), "endDate");
+        expectInvalid(update(id, "{\"content\":\"가\\u0000\"}"), "content");
         list().andExpect(jsonPath("$.data.updatedAt").value("2027-01-02T12:00:00+09:00"));
     }
 

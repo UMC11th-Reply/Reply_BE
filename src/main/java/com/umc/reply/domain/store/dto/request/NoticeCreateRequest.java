@@ -1,6 +1,7 @@
 package com.umc.reply.domain.store.dto.request;
 
 import com.umc.reply.domain.store.enums.NoticeInsertion;
+import com.umc.reply.global.validation.NoNullCharacter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +13,7 @@ public record NoticeCreateRequest(
         @Schema(description = "내용", example = "12월 한 달간 음료 주문 시 쿠키를 드려요.", maxLength = 40)
                 @NotBlank(message = "내용을 입력해 주세요.")
                 @CodePointLength(max = 40, message = "40자까지 쓸 수 있습니다.")
+                @NoNullCharacter
                 String content,
         @Schema(description = "답글에 넣는 방식", example = "WHEN_RELATED")
                 @NotNull(message = "답글에 넣는 방식을 골라 주세요.")

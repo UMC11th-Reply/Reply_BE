@@ -17,11 +17,13 @@ import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** 가게와 공지를 나눠 읽는 사이에 저장돼도 같은 시점의 값을 돌려준다. */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class NoticeQueryService {
 
     private final StoreRepository storeRepository;
