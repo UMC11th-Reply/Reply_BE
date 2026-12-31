@@ -30,7 +30,7 @@ public interface ReplyRepository
             from Reply r join r.causes c
             where r.storeId = :storeId and r.createdAt >= :from and r.createdAt < :to
               and (lower(r.review) like :keywordPattern escape '!'
-                   or lower(r.content) like :keywordPattern escape '!')
+                   or lower(function('normalize', r.content)) like :keywordPattern escape '!')
               and r.situation in :situations
             group by c
             """)
