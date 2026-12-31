@@ -8,7 +8,7 @@ import com.umc.reply.domain.reply.repository.ReplyRepository;
 import com.umc.reply.domain.store.service.query.StoreIdQueryService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -24,6 +24,7 @@ public class ReplyCommandService {
     private final StoreIdQueryService storeIdQueryService;
     private final GenerationOwnerQueryService generationOwnerQueryService;
     private final ReplyRepository replyRepository;
+    private final Clock clock;
 
     /** 같은 키로 여러 번 불러도 한 번만 저장하고 처음 저장한 답글을 돌려준다. */
     public ReplySaveResponse save(long memberId, UUID requestKey, ReplySaveRequest request) {
@@ -38,7 +39,7 @@ public class ReplyCommandService {
         if (!isSame(reply, request, review)) {
             throw new BusinessException(CommonErrorCode.DUPLICATE_REQUEST);
         }
-        return ReplySaveResponse.from(reply);
+        return ReplySaveResponse.of(reply, clock.getZone());
     }
 
     /** 동시에 온 같은 키의 요청이 먼저 저장했으면 그 답글을 돌려준다. */
@@ -55,7 +56,7 @@ public class ReplyCommandService {
                         request.rating(),
                         request.situation() == null ? null : request.situation().name(),
                         request.urgent(),
-                        Instant.now());
+                        clock.instant());
         Reply reply = replyRepository.findByStoreIdAndRequestKey(storeId, requestKey).orElseThrow();
         if (inserted == 1) {
             reply.addCauses(request.causes());

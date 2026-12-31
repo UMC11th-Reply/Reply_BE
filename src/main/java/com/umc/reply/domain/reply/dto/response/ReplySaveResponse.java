@@ -11,13 +11,11 @@ public record ReplySaveResponse(
         @Schema(description = "저장한 시각", example = "2026-12-28T14:00:00+09:00")
                 OffsetDateTime createdAt) {
 
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-
-    public static ReplySaveResponse from(Reply reply) {
+    public static ReplySaveResponse of(Reply reply, ZoneId zone) {
         return new ReplySaveResponse(
                 reply.getId(),
                 reply.getCreatedAt()
-                        .atZone(SEOUL)
+                        .atZone(zone)
                         .toOffsetDateTime()
                         .truncatedTo(ChronoUnit.SECONDS));
     }

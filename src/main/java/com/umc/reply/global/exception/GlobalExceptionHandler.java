@@ -42,8 +42,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
-        MissingRequestHeaderException.class,
         MissingServletRequestParameterException.class,
+        MissingRequestHeaderException.class,
         MethodArgumentTypeMismatchException.class,
         HandlerMethodValidationException.class
     })
