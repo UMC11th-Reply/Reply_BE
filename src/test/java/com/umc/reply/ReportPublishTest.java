@@ -501,6 +501,7 @@ class ReportPublishTest {
         assertThatIllegalArgumentException().isThrownBy(() -> draft(" "));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new Insight(1, InsightType.REQUEST, "가".repeat(51), null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Insight(1, null, "얼음 적게", null));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new Insight(1, InsightType.MENU, "라떼", null));
         assertThatIllegalArgumentException()

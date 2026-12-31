@@ -41,6 +41,9 @@ public record ReportDraft(String summary, ReportImprovement improvement, List<In
 
         public Insight {
             requireText(label, MAX_LABEL);
+            if (type == null) {
+                throw new IllegalArgumentException("분석값의 종류가 없습니다.");
+            }
             if ((type == InsightType.MENU) != (sentiment != null)) {
                 throw new IllegalArgumentException("반응은 메뉴에만 있어야 합니다.");
             }
