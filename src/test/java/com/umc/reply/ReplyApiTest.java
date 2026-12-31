@@ -21,7 +21,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -244,18 +243,28 @@ class ReplyApiTest {
     }
 
     @Test
-    @DisplayName("저장하다 실패하면 답글도 남지 않고, 같은 키로 다시 저장할 수 있다")
-    void rollback() {
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("원인을 저장하다 실패하면 답글과 로그를 남기지 않고, 같은 키로 다시 저장할 수 있다")
+    void rollback(CapturedOutput output) throws Exception {
         // given
-        ReplySaveRequest broken = request(CONTENT, Arrays.asList(ReviewCause.DELAY, null));
+        jdbc.sql(
+                        "ALTER TABLE reply_cause ADD CONSTRAINT fail_delay CHECK (cause <> 'DELAY') NOT VALID")
+                .update();
 
         // when & then
-        assertThatThrownBy(() -> replyCommandService.save(memberId, key, broken))
-                .isInstanceOf(NullPointerException.class);
+        try {
+            save(body())
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.code").value("COMMON_INTERNAL_ERROR"));
+        } finally {
+            jdbc.sql("ALTER TABLE reply_cause DROP CONSTRAINT fail_delay").update();
+        }
         assertThat(replyCount()).isZero();
+        assertThat(output.getAll()).contains("fail_delay").doesNotContain("포장이 아쉬웠어요", "죄송합니다");
 
-        replyCommandService.save(memberId, key, request(CONTENT, List.of(ReviewCause.DELAY)));
+        long id = idOf(bodyOf(save(body()).andExpect(status().isCreated())));
         assertThat(replyCount()).isEqualTo(1);
+        assertThat(causes(id)).containsExactly("DELAY", "PACKAGING");
     }
 
     @Test
