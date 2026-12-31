@@ -1,6 +1,7 @@
 package com.umc.reply.domain.auth.controller;
 
 import com.umc.reply.domain.auth.controller.docs.AuthControllerDocs;
+import com.umc.reply.domain.auth.dto.request.LogoutRequest;
 import com.umc.reply.domain.auth.dto.request.RefreshTokenRequest;
 import com.umc.reply.domain.auth.dto.request.SocialLoginRequest;
 import com.umc.reply.domain.auth.dto.response.SocialLoginResponse;
@@ -38,8 +39,8 @@ public class AuthController implements AuthControllerDocs {
     @Override
     @PostMapping("/logout")
     public ApiResponse<Void> logout(
-            @LoginMemberId long memberId, @RequestBody RefreshTokenRequest request) {
-        tokenCommandService.logout(memberId, request.refreshToken());
+            @LoginMemberId long memberId, @RequestBody LogoutRequest request) {
+        tokenCommandService.logout(memberId, request.refreshToken(), request.deviceToken());
         return ApiResponse.ok();
     }
 }

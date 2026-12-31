@@ -229,6 +229,26 @@ class AuthApiTest {
     }
 
     @Test
+    @DisplayName("로그아웃하면 이 기기의 푸시 토큰만 지우고, 다른 회원의 푸시 토큰은 지우지 않는다")
+    void logoutDeviceToken() throws Exception {
+        ResultActions login = login();
+        long memberId = memberIds().getFirst();
+        String mine = saveDeviceToken(memberId);
+        String otherDevice = saveDeviceToken(memberId);
+        given(socialTokenVerifier.verify(any(), eq("valid"), any()))
+                .willReturn(UUID.randomUUID().toString());
+        ResultActions other = login();
+
+        send(LOGOUT, logoutBody(refreshToken(other), mine), accessToken(other))
+                .andExpect(status().isOk());
+        assertThat(deviceTokens(memberId)).containsExactlyInAnyOrder(mine, otherDevice);
+
+        send(LOGOUT, logoutBody(refreshToken(login), mine), accessToken(login))
+                .andExpect(status().isOk());
+        assertThat(deviceTokens(memberId)).containsExactly(otherDevice);
+    }
+
+    @Test
     @DisplayName("다른 회원의 재발급 토큰은 지울 수 없고, 로그인하지 않으면 로그아웃할 수 없다")
     void logoutOther() throws Exception {
         String victim = refreshToken(login());
@@ -241,6 +261,26 @@ class AuthApiTest {
                 .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
 
         send(REISSUE, refresh(victim), null).andExpect(status().isOk());
+    }
+
+    private String saveDeviceToken(long memberId) {
+        String token = UUID.randomUUID().toString();
+        jdbc.sql("INSERT INTO device_token (member_id, token) VALUES (?, ?)")
+                .params(memberId, token)
+                .update();
+        return token;
+    }
+
+    private List<String> deviceTokens(long memberId) {
+        return jdbc.sql("SELECT token FROM device_token WHERE member_id = ?")
+                .param(memberId)
+                .query(String.class)
+                .list();
+    }
+
+    private String logoutBody(String refreshToken, String deviceToken) {
+        return "{\"refreshToken\":\"%s\",\"deviceToken\":\"%s\"}"
+                .formatted(refreshToken, deviceToken);
     }
 
     private ResultActions login() throws Exception {

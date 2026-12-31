@@ -4,6 +4,7 @@ import com.umc.reply.domain.auth.dto.response.TokenResponse;
 import com.umc.reply.domain.auth.entity.RefreshToken;
 import com.umc.reply.domain.auth.exception.AuthErrorCode;
 import com.umc.reply.domain.auth.repository.RefreshTokenRepository;
+import com.umc.reply.domain.notification.service.command.DeviceTokenCommandService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.security.AccessTokenProvider;
 import com.umc.reply.global.security.Sha256;
@@ -25,6 +26,7 @@ public class TokenCommandService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final AccessTokenProvider accessTokenProvider;
+    private final DeviceTokenCommandService deviceTokenCommandService;
     private final Clock clock;
 
     public TokenResponse issue(long memberId) {
@@ -47,7 +49,9 @@ public class TokenCommandService {
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID));
     }
 
-    public void logout(long memberId, String refreshToken) {
+    /** 로그아웃한 기기로 푸시가 가지 않게 기기 토큰도 함께 지운다. */
+    public void logout(long memberId, String refreshToken, String deviceToken) {
         refreshTokenRepository.deleteByMemberIdAndTokenHash(memberId, Sha256.hex(refreshToken));
+        deviceTokenCommandService.delete(memberId, deviceToken);
     }
 }

@@ -1,5 +1,6 @@
 package com.umc.reply.domain.auth.controller.docs;
 
+import com.umc.reply.domain.auth.dto.request.LogoutRequest;
 import com.umc.reply.domain.auth.dto.request.RefreshTokenRequest;
 import com.umc.reply.domain.auth.dto.request.SocialLoginRequest;
 import com.umc.reply.domain.auth.dto.response.SocialLoginResponse;
@@ -34,6 +35,8 @@ public interface AuthControllerDocs {
     @SecurityRequirements
     ApiResponse<TokenResponse> reissue(@Valid RefreshTokenRequest request);
 
-    @Operation(summary = "[G103] 로그아웃", description = "이 기기의 재발급 토큰을 지웁니다. 이미 로그아웃한 토큰이어도 200입니다.")
-    ApiResponse<Void> logout(long memberId, @Valid RefreshTokenRequest request);
+    @Operation(
+            summary = "[G103] 로그아웃",
+            description = "이 기기의 재발급 토큰과 푸시 기기 토큰을 지웁니다. 이미 로그아웃한 토큰이어도 200입니다.")
+    ApiResponse<Void> logout(long memberId, @Valid LogoutRequest request);
 }
