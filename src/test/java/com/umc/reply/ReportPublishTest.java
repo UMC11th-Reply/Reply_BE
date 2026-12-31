@@ -28,6 +28,7 @@ import com.umc.reply.domain.report.dto.response.ReportResponse.Issue;
 import com.umc.reply.domain.report.entity.ReportImprovement;
 import com.umc.reply.domain.report.enums.InsightType;
 import com.umc.reply.domain.report.enums.MenuSentiment;
+import com.umc.reply.domain.report.port.NonRetryableReportException;
 import com.umc.reply.domain.report.port.ReportDraft;
 import com.umc.reply.domain.report.port.ReportDraft.Insight;
 import com.umc.reply.domain.report.port.ReportMaterial;
@@ -37,9 +38,11 @@ import java.sql.Connection;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +61,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -82,6 +86,7 @@ class ReportPublishTest {
     @Autowired private JdbcClient jdbc;
     @Autowired private DataSource dataSource;
     @Autowired private ReportPublisher reportPublisher;
+    @Autowired private ApplicationContext context;
     @MockitoSpyBean private MonthlyReviewQueryService monthlyReviewQueryService;
     @MockitoBean private ReportWriter reportWriter;
     @MockitoBean private Clock clock;
@@ -257,6 +262,89 @@ class ReportPublishTest {
 
         // then
         expectArrival("2027-01-01T00:15:00+09:00");
+    }
+
+    @Test
+    @DisplayName("같은 자료로 계속 실패하면 두 배씩 기다리며 6번까지만 부르고 그 뒤에는 건너뛴다")
+    void retryLimit() throws Exception {
+        // given
+        add("2026-12-05T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        List<LocalTime> calledAt = new ArrayList<>();
+        willAnswer(
+                        call -> {
+                            calledAt.add(LocalTime.ofInstant(clock.instant(), clock.getZone()));
+                            throw new IllegalStateException();
+                        })
+                .given(reportWriter)
+                .write(any());
+
+        // when
+        setNow("2027-01-01T00:05:03+09:00");
+        reportPublisher.publish();
+        OffsetDateTime end = OffsetDateTime.parse("2027-01-02T00:05:00+09:00");
+        for (OffsetDateTime now = OffsetDateTime.parse("2027-01-01T00:15:00+09:00");
+                now.isBefore(end);
+                now = now.plusMinutes(10)) {
+            setNow(now.toString());
+            reportPublisher.publish();
+        }
+
+        // then
+        assertThat(calledAt)
+                .containsExactly(
+                        LocalTime.of(0, 5, 3),
+                        LocalTime.of(0, 15),
+                        LocalTime.of(0, 35),
+                        LocalTime.of(1, 15),
+                        LocalTime.of(2, 35),
+                        LocalTime.of(5, 15));
+        expectNoArrival();
+    }
+
+    @Test
+    @DisplayName("다시 불러도 소용없는 실패면 한 번만 부르고, 서버를 다시 켜면 다시 부른다")
+    void nonRetryable() throws Exception {
+        // given
+        add("2026-12-05T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        willThrow(new NonRetryableReportException(new IllegalStateException()))
+                .given(reportWriter)
+                .write(any());
+
+        // when
+        reportPublisher.publish();
+        setNow("2027-01-02T00:05:00+09:00");
+        reportPublisher.publish();
+
+        // then
+        then(reportWriter).should(times(1)).write(any());
+        expectNoArrival();
+
+        // when
+        writes("라떼 칭찬이 많았어요.");
+        context.getAutowireCapableBeanFactory().createBean(ReportPublisher.class).publish();
+
+        // then
+        expectArrival("2027-01-02T00:05:00+09:00");
+    }
+
+    @Test
+    @DisplayName("멈춘 리포트도 답글이 지워지면 남은 답글로 다시 만든다")
+    void deletedAfterStop() throws Exception {
+        // given
+        long deleted = add("2026-12-05T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        add("2026-12-06T12:00:00+09:00", "음료가 샜어요.", "COMPLAINT");
+        willThrow(new NonRetryableReportException(new IllegalStateException()))
+                .given(reportWriter)
+                .write(any());
+        reportPublisher.publish();
+        call(delete("/api/v1/replies/" + deleted)).andExpect(status().isOk());
+
+        // when
+        writes("음료 의견이 있었어요.");
+        reportPublisher.publish();
+
+        // then
+        expectArrival("2027-01-01T00:05:00+09:00");
     }
 
     @Test
