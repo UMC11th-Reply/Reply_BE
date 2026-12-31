@@ -13,6 +13,7 @@ import com.umc.reply.domain.reply.dto.request.ReplySaveRequest;
 import com.umc.reply.domain.reply.dto.response.ReplySaveResponse;
 import com.umc.reply.domain.reply.enums.ReviewCause;
 import com.umc.reply.domain.reply.enums.ReviewSituation;
+import com.umc.reply.domain.reply.repository.ReplyRepository;
 import com.umc.reply.domain.reply.service.command.ReplyCommandService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
@@ -44,6 +45,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
@@ -62,6 +64,7 @@ class ReplyApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
     @Autowired private ReplyCommandService replyCommandService;
+    @Autowired private ReplyRepository replyRepository;
     @Autowired private TransactionTemplate transactionTemplate;
 
     private long memberId;
@@ -325,6 +328,35 @@ class ReplyApiTest {
 
         // then
         assertThat(output.getAll()).doesNotContain("포장이 아쉬웠어요", "010-0000-0000", "죄송합니다", "감사합니다");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("DB 제약에 걸려도 저장하려던 리뷰와 답글을 로그에 남기지 않는다")
+    void noLogOnConstraintViolation(CapturedOutput output) {
+        // given
+        String tooLongReview = "포장이 아쉬웠어요. ".repeat(100);
+        long storeId = storeId(memberId);
+
+        // when
+        assertThatThrownBy(() ->
+                        transactionTemplate.executeWithoutResult(status ->
+                                replyRepository.insertIfAbsent(
+                                        storeId,
+                                        generationId,
+                                        key,
+                                        tooLongReview,
+                                        CONTENT,
+                                        null,
+                                        "COMPLAINT",
+                                        false,
+                                        Instant.now())))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        // then
+        assertThat(output.getAll())
+                .contains("reply_review_check")
+                .doesNotContain("포장이 아쉬웠어요", "죄송합니다");
     }
 
     /** 동시에 저장하고 응답을 모은다. 409로 거절된 요청은 비어 있다. */
