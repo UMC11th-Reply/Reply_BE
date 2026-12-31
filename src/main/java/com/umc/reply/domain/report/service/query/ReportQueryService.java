@@ -172,9 +172,11 @@ public class ReportQueryService {
         return insights.stream().filter(insight -> insight.getSentiment() == sentiment).count();
     }
 
+    /** 개인정보를 지워 빈 글이 된 리뷰는 보여 줄 말이 없어 뺀다. */
     private static List<PraiseQuote> praiseQuotesOf(List<MonthlyReviewResponse> reviews) {
         return reviews.stream()
                 .filter(review -> review.situation() == ReviewSituation.PRAISE)
+                .filter(review -> !review.review().isBlank())
                 .limit(MAX_QUOTES)
                 .map(review ->
                         new PraiseQuote(
