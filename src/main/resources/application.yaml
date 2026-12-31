@@ -11,6 +11,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate # 테이블은 Flyway 마이그레이션으로만 변경한다
+  task:
+    scheduling:
+      pool:
+        size: 2 # 오래 걸리는 예약 작업이 있어도 푸시는 제때 보낸다
 
 management:
   endpoints:
@@ -26,5 +30,8 @@ springdoc:
     persist-authorization: false
 
 reply:
+  push:
+    # Firebase 서비스 계정 키(JSON). file:로 시작하는 경로나 base64:로 시작하는 값을 넣는다. 비워 두면 푸시를 보내지 않는다.
+    credentials: ${FCM_CREDENTIALS:}
   jwt:
     secret: ${JWT_SECRET}

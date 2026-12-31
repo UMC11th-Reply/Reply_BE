@@ -48,6 +48,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
+| `FCM_CREDENTIALS` | 푸시를 보내는 Firebase 서비스 계정 키(JSON). 파일이면 `file:/경로/키.json`, 값으로 넣으면 `base64:인코딩한 값`으로 적습니다. 비어 있으면 푸시를 보내지 않습니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고

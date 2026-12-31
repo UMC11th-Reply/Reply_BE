@@ -9,8 +9,10 @@ import com.umc.reply.domain.notification.exception.NotificationErrorCode;
 import com.umc.reply.domain.notification.repository.NotificationRepository;
 import com.umc.reply.global.exception.BusinessException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,12 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 @Transactional
 public class NotificationCommandService {
+
+    /** 한 번에 가져올 푸시 수 */
+    private static final int PUSH_LIMIT = 100;
+
+    /** 이보다 늦은 푸시는 보내지 않는다. 서버가 멈췄다 켜져도 지난 알림이 한꺼번에 가지 않는다. */
+    private static final Duration PUSH_DELAY_LIMIT = Duration.ofHours(3);
 
     private final NotificationRepository notificationRepository;
     private final JsonMapper jsonMapper;
@@ -42,6 +50,7 @@ public class NotificationCommandService {
             String title,
             String description,
             NotificationTarget target) {
+        Instant now = now();
         notificationRepository.insertIfAbsent(
                 memberId,
                 type.name(),
@@ -49,7 +58,14 @@ public class NotificationCommandService {
                 title,
                 description,
                 target == null ? null : jsonMapper.writeValueAsString(target),
-                now());
+                now,
+                type.pushAt(now.atZone(clock.getZone())).toInstant());
+    }
+
+    /** 푸시를 보낼 시각이 된 알림을 가져온다. 한 번 가져온 알림은 다시 나오지 않는다. */
+    public List<Notification> takeDuePushes() {
+        Instant now = now();
+        return notificationRepository.takeDuePushes(now.minus(PUSH_DELAY_LIMIT), now, PUSH_LIMIT);
     }
 
     /** 여러 번 읽어도 처음 읽은 시각을 돌려준다. */
