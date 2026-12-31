@@ -66,6 +66,10 @@ class ReviewSanitizerTest {
                     예시구 예시로 12달라고 했어요          | 달라고 했어요
                     예시구 예시로 12 프로답게 배달했어요     | 프로답게 배달했어요
                     예시시 예시동 12-3 주말에 왔어요       | 주말에 왔어요
+                    다시 서울시 예시구 예시로 12 배달       | 배달
+                    다시 예시로 12 배달                  | 배달
+                    예시구 바로길 12 배달                | 배달
+                    예시구 예시로 12,101동 203호 배달     | 배달
                     """)
     void addressBeforeSimilarWord(String review, String expected) {
         assertThat(ReviewSanitizer.sanitize(review).strip()).isEqualTo(expected);
@@ -102,7 +106,14 @@ class ReviewSanitizerTest {
                 "다시 바로 2달 뒤에 올게요",
                 "다시 바로 10퍼센트 할인",
                 "다시 바로 10 퍼센트 할인",
-                "다시 바로 10프로 할인"
+                "다시 바로 10프로 할인",
+                "다시 바로 10,000원 환불",
+                "포장도 서비스로 10,000원어치 주셨어요",
+                "다시 바로 3 시간 뒤에 왔어요",
+                "그래도 앞으로 2주마다 올게요",
+                "맛도 별로 3.5점 드려요",
+                "다시 바로 5층으로 오셨어요",
+                "다시 빨리 20 분 만에 왔어요"
             })
     void ordinaryReview(String review) {
         assertThat(ReviewSanitizer.sanitize(review)).isEqualTo(review);

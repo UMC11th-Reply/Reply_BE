@@ -16,6 +16,7 @@ final class ReviewSanitizer {
     /** '예시로 12주문했는데', '예시로 12만 적었어요' 같은 주소는 지우도록 단위 뒤의 글자까지 맞는지 본다. */
     private static final String AMOUNT =
             "[십백천만억]+\\h?(?:\\d|원|명|개|번|정도|넘)"
+                    + "|,\\d{3}\\h?원"
                     + "|[주달](?:[간년째뒤후전만에]|동안|정도|(?![가-힣]))"
                     + "|프로(?![가-힣])";
 
@@ -27,6 +28,11 @@ final class ReviewSanitizer {
                     + "|그릇|세트|박스|판|조각|[kKcCmMgG%])";
 
     private static final String REGION = "(?:[가-힣]{1,10}[시도군구]\\s+)";
+
+    /** '다시 바로 10,000원'의 '바로'처럼 '로'나 '리'로 끝나도 길이나 동네 이름이 아닌 말 */
+    private static final String NOT_PLACE =
+            "(?!(?:바로|별로|앞으로|따로|서로|새로|그대로|제대로|빨리|미리|멀리|우리)(?![가-힣]))";
+
     private static final String ROAD = "[가-힣\\d]{1,15}(?:로|길)\\h*(?:\\d{1,4}번?길\\h*)?";
     private static final String LOT = "[가-힣]{1,10}(?:동|읍|면|리)\\h*";
     private static final String NUMBER = "\\d{1,4}(?:-\\d{1,4})?(?:번지)?";
@@ -49,7 +55,9 @@ final class ReviewSanitizer {
                     Pattern.compile(
                             "\\h*(?<![가-힣])"
                                     + REGION
-                                    + "+(?:"
+                                    + "+"
+                                    + NOT_PLACE
+                                    + "(?:"
                                     + ROAD
                                     + "|"
                                     + LOT
