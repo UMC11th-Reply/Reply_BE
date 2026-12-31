@@ -94,7 +94,7 @@ public class ReplyQueryService {
         if (keyword == null) {
             return "%";
         }
-        // 리뷰는 자모를 합쳐 저장하므로 자모가 나뉜 검색어도 합친다.
+        // 자모가 나뉜 검색어도 합친 글자로 찾는다.
         String word =
                 Normalizer.normalize(keyword, Normalizer.Form.NFC).strip().toLowerCase(Locale.ROOT);
         return "%" + word.replaceAll("[!%_]", "!$0") + "%";

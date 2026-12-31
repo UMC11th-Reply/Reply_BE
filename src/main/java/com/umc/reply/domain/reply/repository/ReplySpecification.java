@@ -25,8 +25,15 @@ public final class ReplySpecification {
                         builder.or(
                                 builder.like(
                                         builder.lower(reply.get("review")), keywordPattern, '!'),
+                                // 답글은 앱이 보낸 대로 저장하므로 자모가 나뉘어 있으면 합쳐서 비교한다.
                                 builder.like(
-                                        builder.lower(reply.get("content")), keywordPattern, '!')));
+                                        builder.lower(
+                                                builder.function(
+                                                        "normalize",
+                                                        String.class,
+                                                        reply.get("content"))),
+                                        keywordPattern,
+                                        '!')));
     }
 
     /** 고른 필터 중 하나라도 맞는 답글. */

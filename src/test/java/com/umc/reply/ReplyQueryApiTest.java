@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -199,6 +200,7 @@ class ReplyQueryApiTest {
             value = {
                 "고소|0",
                 "\u1100\u1169\u1109\u1169|0",
+                "\u110c\u116c\u1109\u1169\u11bc|1",
                 "죄송|1",
                 " Latte |0",
                 "0%|2",
@@ -213,7 +215,7 @@ class ReplyQueryApiTest {
         List<Long> ids =
                 List.of(
                         addText("LATTE가 고소했어요.", "감사합니다."),
-                        addText("늦게 왔어요.", "죄송합니다."),
+                        addText("늦게 왔어요.", decomposed("죄송합니다.")),
                         addText("쿠폰_100%\\ 최고!", "감사합니다."));
 
         // when
@@ -307,7 +309,8 @@ class ReplyQueryApiTest {
         // given
         add("2026-12-01T00:00:00+09:00", "COMPLAINT", "PRICE", "MISSING");
         add("2026-12-02T00:00:00+09:00", "SEVERE", "PRICE");
-        add("2026-12-03T00:00:00+09:00", "MALICIOUS", "TASTE");
+        String content = decomposed("포장을 다시 살피겠습니다.");
+        add("2026-12-03T00:00:00+09:00", null, content, null, "MALICIOUS", false, "TASTE");
         add("2026-12-04T00:00:00+09:00", "PRAISE", "TASTE");
         add("2026-12-05T00:00:00+09:00", "REQUEST", "TASTE");
         add("2026-11-30T00:00:00+09:00", "COMPLAINT", "TASTE");
@@ -473,6 +476,11 @@ class ReplyQueryApiTest {
         long id = add("2026-12-28T00:00:00+09:00", "COMPLAINT", "HYGIENE");
         memberId = me;
         return id;
+    }
+
+    /** 자모가 나뉜 한글 */
+    private static String decomposed(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD);
     }
 
     private long addText(String review, String content) {
