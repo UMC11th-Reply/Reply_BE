@@ -1,0 +1,68 @@
+package com.umc.reply.domain.generation.service;
+
+import com.umc.reply.domain.generation.dto.request.GenerationRequests.*;
+import com.umc.reply.domain.generation.dto.response.GenerationResponses.*;
+import com.umc.reply.domain.generation.exception.GenerationErrorCode;
+import com.umc.reply.domain.generation.port.ReplyModel;
+import com.umc.reply.global.exception.BusinessException;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class GenerationService {
+    private final GenerationLedger ledger;
+    private final GenerationContext context;
+    private final ReplyModel model;
+
+    public Generated create(long memberId, UUID key, Create request) {
+        return run(
+                memberId,
+                new GenerationInput(
+                        key, null, request.review(), request.rating(), request.tone(), null, null));
+    }
+
+    public Generated regenerate(long memberId, long id, Regenerate request) {
+        return run(
+                memberId,
+                new GenerationInput(
+                        null,
+                        id,
+                        request.review(),
+                        request.rating(),
+                        request.tone(),
+                        request.situation(),
+                        request.causes()));
+    }
+
+    // 모델을 기다리는 동안 DB 연결이나 행 잠금을 유지하지 않는다.
+    private Generated run(long memberId, GenerationInput input) {
+        long started = System.nanoTime();
+        var ctx = context.load(memberId, input);
+        model.ensureConfigured();
+        var attempt = ledger.begin(memberId, input);
+        try {
+            GenerationLedger.checkDeadline(started);
+            var output = model.generate(ctx.input());
+            var candidates = CandidatePolicy.validate(ctx, output);
+            int remaining = ledger.succeed(attempt, started);
+            return new Generated(
+                    attempt.id(),
+                    output.situation(),
+                    output.situationUncertain(),
+                    output.causes(),
+                    !output.urgentReasons().isEmpty(),
+                    output.urgentReasons(),
+                    candidates,
+                    remaining);
+        } catch (RuntimeException e) {
+            var error =
+                    e instanceof BusinessException business
+                            ? business
+                            : new BusinessException(GenerationErrorCode.FAILED);
+            ledger.fail(attempt, error.getErrorCode().getCode());
+            throw error;
+        }
+    }
+}
