@@ -24,4 +24,11 @@ public class StoreQueryService {
                 .map(StoreResponse::from)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
     }
+
+    /** 다른 도메인이 회원의 가게 번호만 필요할 때 부른다. 가게가 없으면 getMyStore와 같은 오류를 낸다. */
+    public long getStoreId(long memberId) {
+        return storeRepository
+                .findIdByMemberId(memberId)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+    }
 }
