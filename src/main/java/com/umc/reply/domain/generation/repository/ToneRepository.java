@@ -3,6 +3,7 @@ package com.umc.reply.domain.generation.repository;
 import com.umc.reply.domain.generation.dto.response.ToneSampleResponse;
 import com.umc.reply.domain.generation.entity.ToneProfile;
 import com.umc.reply.domain.generation.enums.Tone;
+import com.umc.reply.domain.generation.exception.ToneErrorCode;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.util.List;
@@ -64,6 +65,15 @@ public class ToneRepository {
                 .params(memberId, content)
                 .query(ToneSampleResponse.class)
                 .single();
+    }
+
+    public ToneSampleResponse updateSample(long memberId, long sampleId, String content) {
+        return jdbc.sql(
+                        "UPDATE tone_sample SET content = ? WHERE member_id = ? AND id = ? RETURNING id, content")
+                .params(content, memberId, sampleId)
+                .query(ToneSampleResponse.class)
+                .optional()
+                .orElseThrow(() -> new BusinessException(ToneErrorCode.SAMPLE_NOT_FOUND));
     }
 
     public boolean deleteSample(long memberId, long sampleId) {
