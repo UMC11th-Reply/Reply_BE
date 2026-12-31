@@ -66,6 +66,7 @@ public class StorageClient {
             if (e.statusCode() == 404) {
                 return false;
             }
+            // ListBucket 권한이 없으면 없는 파일에도 403이 온다. 설정 오류이므로 숨기지 않는다.
             throw e;
         }
     }

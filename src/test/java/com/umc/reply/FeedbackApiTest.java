@@ -26,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -189,7 +190,8 @@ class FeedbackApiTest {
         create(
                         UUID.randomUUID(),
                         "{\"type\":\"%s\",\"title\":\"%s\",\"content\":\"%s\"}"
-                                .formatted(type, "😀".repeat(40), "가".repeat(2000)))
+                                .formatted(
+                                        type, "\\u00a0" + "😀".repeat(40) + " ", "가".repeat(2000)))
                 .andExpect(status().isCreated());
     }
 
@@ -204,7 +206,9 @@ class FeedbackApiTest {
                 "{\"type\":\"PRAISE\",\"title\":\"제목\",\"content\":\"내용\",\"reproduction\":\"NO\"} | reproduction",
                 "{\"type\":\"AWKWARD\"} | reason",
                 "{\"type\":\"PRAISE\",\"title\":\"제목\",\"content\":\"내용\",\"reason\":\"LONG\"} | reason",
-                "{\"type\":\"INQUIRY\",\"title\":\"제\\u0000목\",\"content\":\"내용\"} | title"
+                "{\"type\":\"INQUIRY\",\"title\":\"제\\u0000목\",\"content\":\"내용\"} | title",
+                "{\"type\":\"INQUIRY\",\"title\":\"\\u001c\",\"content\":\"내용\"} | title",
+                "{\"type\":\"INQUIRY\",\"title\":\"제목\",\"content\":\"\\u001f\\u0085\"} | content"
             })
     @DisplayName("유형에 맞지 않는 값이면 틀린 칸을 알려 준다")
     void invalidFields(String body, String field) throws Exception {
@@ -360,6 +364,37 @@ class FeedbackApiTest {
         // then
         assertThat(ids).hasSize(1);
         assertThat(count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("같은 사진들을 순서만 바꿔 동시에 보내면 한 건만 접수하고 나머지는 400 응답을 받는다")
+    void concurrentImages() throws Exception {
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 20; round++) {
+                // given
+                String first = imageKey(memberId);
+                String second = imageKey(memberId);
+                CountDownLatch start = new CountDownLatch(1);
+
+                // when
+                List<Future<Integer>> results =
+                        Stream.of(bug(first, second), bug(second, first))
+                                .map(body ->
+                                        executor.submit(() -> {
+                                            start.await();
+                                            return create(UUID.randomUUID(), body)
+                                                    .andReturn()
+                                                    .getResponse()
+                                                    .getStatus();
+                                        }))
+                                .toList();
+                start.countDown();
+
+                // then
+                assertThat(List.of(results.get(0).get(), results.get(1).get()))
+                        .containsExactlyInAnyOrder(201, 400);
+            }
+        }
     }
 
     @Test
