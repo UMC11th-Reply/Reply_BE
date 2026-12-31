@@ -340,7 +340,8 @@ class ReplyDeleteApiTest {
                         """
                         INSERT INTO monthly_report (store_id, year_month, summary, improvement,
                                                     published_at, read_at)
-                        VALUES (?, ?, '요약', '{"cause":"PACKAGING"}', now(), now())
+                        VALUES (?, ?, '요약', '{"cause":"PACKAGING"}',
+                                '2026-12-01T09:00:00+09:00', '2026-12-02T10:00:00+09:00')
                         """)
                 .params(storeId(), yearMonth)
                 .update();
@@ -352,7 +353,8 @@ class ReplyDeleteApiTest {
                         SELECT concat_ws('|', coalesce(summary, 'null'),
                                          coalesce(improvement::text, 'null'),
                                          needs_refresh::text,
-                                         (published_at IS NOT NULL AND read_at IS NOT NULL)::text)
+                                         (published_at = '2026-12-01T09:00:00+09:00'
+                                          AND read_at = '2026-12-02T10:00:00+09:00')::text)
                         FROM monthly_report WHERE store_id = ? AND year_month = ?
                         """)
                 .params(storeId(), yearMonth)
