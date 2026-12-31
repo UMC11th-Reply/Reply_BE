@@ -31,7 +31,7 @@ public class ReplyCommandService {
         long storeId = storeIdQueryService.getMyStoreId(memberId);
         String review = ReviewSanitizer.sanitize(request.review());
 
-        // 저장한 뒤 생성 기록이 지워져도 재시도에는 처음 결과를 돌려주도록 먼저 찾는다.
+        // 저장한 뒤 생성 기록이 지워지거나 상태가 바뀌어도 재시도에는 처음 결과를 돌려주도록 먼저 찾는다.
         Reply reply =
                 replyRepository
                         .findByStoreIdAndRequestKey(storeId, requestKey)
@@ -45,7 +45,7 @@ public class ReplyCommandService {
     /** 동시에 온 같은 키의 요청이 먼저 저장했으면 그 답글을 돌려준다. */
     private Reply insert(
             long memberId, long storeId, UUID requestKey, ReplySaveRequest request, String review) {
-        generationOwnerQueryService.validateOwner(memberId, request.generationId());
+        generationOwnerQueryService.validateSucceeded(memberId, request.generationId());
         int inserted =
                 replyRepository.insertIfAbsent(
                         storeId,

@@ -230,6 +230,47 @@ class ReplyApiTest {
         assertThat(replyCount()).isZero();
     }
 
+    @ParameterizedTest
+    @DisplayName("생성 중이거나 실패한 기록으로 처음 저장하면 없는 기록과 똑같이 404로 답한다")
+    @ValueSource(strings = {"REQUESTED", "FAILED"})
+    void generationNotSucceeded(String generationStatus) throws Exception {
+        // given
+        long notSucceeded = generationId;
+        changeGenerationStatus(generationStatus);
+
+        // when
+        String response = bodyOf(save(body()).andExpect(status().isNotFound()));
+        generationId = Long.MAX_VALUE;
+        String missing = bodyOf(save(body()).andExpect(status().isNotFound()));
+
+        // then
+        assertThat(JsonPath.<String>read(response, "$.code")).isEqualTo("GENERATION_NOT_FOUND");
+        assertThat(response).isEqualTo(missing);
+        assertThat(replyCount()).isZero();
+
+        // 404로 답한 키는 남지 않아 생성에 성공한 뒤 그대로 쓸 수 있다.
+        generationId = notSucceeded;
+        changeGenerationStatus("SUCCEEDED");
+        save(body()).andExpect(status().isCreated());
+        assertThat(replyCount()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @DisplayName("이미 저장한 답글은 생성 기록의 상태와 관계없이 재시도에는 처음 결과를, 다른 내용에는 409를 돌려준다")
+    @ValueSource(strings = {"REQUESTED", "FAILED"})
+    void retryIgnoresGenerationStatus(String generationStatus) throws Exception {
+        // given
+        String first = bodyOf(save(body()).andExpect(status().isCreated()));
+        changeGenerationStatus(generationStatus);
+
+        // when & then
+        assertThat(bodyOf(save(body()).andExpect(status().isCreated()))).isEqualTo(first);
+        save(body().replace("죄송합니다", "감사합니다"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMON_DUPLICATE_REQUEST"));
+        assertThat(replyCount()).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("탈퇴한 회원의 토큰이면 401 응답을 받는다")
     void withdrawnMember() throws Exception {
@@ -471,6 +512,12 @@ class ReplyApiTest {
                 .params(memberId, UUID.randomUUID())
                 .query(Long.class)
                 .single();
+    }
+
+    private void changeGenerationStatus(String status) {
+        jdbc.sql("UPDATE generation SET status = ? WHERE id = ?")
+                .params(status, generationId)
+                .update();
     }
 
     private long storeId(long memberId) {
