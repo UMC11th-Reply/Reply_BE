@@ -34,6 +34,20 @@ public interface ReplyRepository
             """)
     List<Reply> findReviewed(long storeId, Instant from, Instant to);
 
+    @Query(
+            """
+            select distinct r.storeId from Reply r
+            where r.createdAt >= :from and r.createdAt < :to and r.review is not null
+            order by r.storeId
+            """)
+    List<Long> findReviewedStoreIds(Instant from, Instant to);
+
+    /** 남아 있는 답글을 트랜잭션이 끝날 때까지 지우지 못하게 한다. 지우는 중인 답글은 기다리지 않고 뺀다. */
+    @Query(
+            value = "SELECT id FROM reply WHERE id IN (:ids) FOR KEY SHARE SKIP LOCKED",
+            nativeQuery = true)
+    List<Long> lockAll(Collection<Long> ids);
+
     /** 이 상황인 답글에 붙은 원인마다 건수를 센다. 나머지 조건은 {@link ReplySpecification#searched}와 같다. */
     @Query(
             """

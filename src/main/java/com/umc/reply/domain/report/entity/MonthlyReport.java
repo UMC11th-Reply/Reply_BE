@@ -40,4 +40,19 @@ public class MonthlyReport {
 
     /** 마이에서 처음 읽은 시각 */
     private Instant readAt;
+
+    public boolean isPublished() {
+        return publishedAt != null;
+    }
+
+    public void publish(Instant now) {
+        publishedAt = now;
+    }
+
+    /** 새 문구로 바꾼다. 남은 리뷰가 없으면 둘 다 null이다. */
+    public void write(String summary, ReportImprovement improvement) {
+        this.summary = summary;
+        this.improvement = improvement;
+        needsRefresh = false;
+    }
 }

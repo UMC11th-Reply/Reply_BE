@@ -33,4 +33,14 @@ public class ReplyInsight {
     /** 요청이면 null */
     @Enumerated(EnumType.STRING)
     private MenuSentiment sentiment;
+
+    public static ReplyInsight of(
+            long replyId, InsightType type, String label, MenuSentiment sentiment) {
+        ReplyInsight insight = new ReplyInsight();
+        insight.replyId = replyId;
+        insight.type = type;
+        insight.label = label;
+        insight.sentiment = sentiment;
+        return insight;
+    }
 }

@@ -17,6 +17,7 @@ import com.umc.reply.domain.report.entity.ReplyInsight;
 import com.umc.reply.domain.report.enums.InsightType;
 import com.umc.reply.domain.report.enums.MenuSentiment;
 import com.umc.reply.domain.report.exception.ReportErrorCode;
+import com.umc.reply.domain.report.port.ReportMaterial;
 import com.umc.reply.domain.report.repository.MonthlyReportRepository;
 import com.umc.reply.domain.report.repository.ReplyInsightRepository;
 import com.umc.reply.domain.store.service.query.StoreIdQueryService;
@@ -94,6 +95,25 @@ public class ReportQueryService {
                 menuReactionsOf(insights),
                 praiseQuotesOf(reviews),
                 requestsOf(insights));
+    }
+
+    /** AI가 문구를 쓸 때 볼 자료. 앱의 리포트와 같은 방법으로 센다. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ReportMaterial getMaterial(long storeId, YearMonth month) {
+        List<MonthlyReviewResponse> reviews = monthlyReviewQueryService.getReviews(storeId, month);
+        List<MonthlyReviewResponse> lastReviews = getLastReviews(storeId, month.minusMonths(1));
+        return new ReportMaterial(
+                month,
+                reviews,
+                countsOf(reviews),
+                lastReviews == null ? null : countsOf(lastReviews),
+                situationsOf(reviews),
+                topIssuesOf(reviews, lastReviews),
+                Stream.concat(
+                                reviews.stream(),
+                                lastReviews == null ? Stream.empty() : lastReviews.stream())
+                        .map(MonthlyReviewResponse::replyId)
+                        .toList());
     }
 
     /** 지난달 답글을 모두 지웠으면 0건이고, 리포트도 없던 달이면 비교할 자료가 없어 null이다. */
