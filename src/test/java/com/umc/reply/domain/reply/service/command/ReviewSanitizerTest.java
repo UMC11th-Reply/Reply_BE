@@ -50,6 +50,28 @@ class ReviewSanitizerTest {
     }
 
     @ParameterizedTest
+    @DisplayName("주소 뒤에 금액이나 기간의 단위와 글자가 같은 말이 와도 주소를 지운다")
+    @CsvSource(
+            delimiter = '|',
+            textBlock =
+                    """
+                    예시구 예시로 12 주차가 불편해요        | 주차가 불편해요
+                    예시구 예시로 12 주문했는데 안 왔어요    | 주문했는데 안 왔어요
+                    예시구 예시로 12주문했는데 안 왔어요     | 주문했는데 안 왔어요
+                    예시구 예시로 12로 주세요              | 로 주세요
+                    예시구 예시로 12 천천히 와 주세요       | 천천히 와 주세요
+                    예시구 예시로 12 만나서 받았어요        | 만나서 받았어요
+                    예시구 예시로 12만 적었어요            | 만 적었어요
+                    예시구 예시로 12 달려와 주셨어요        | 달려와 주셨어요
+                    예시구 예시로 12달라고 했어요          | 달라고 했어요
+                    예시구 예시로 12 프로답게 배달했어요     | 프로답게 배달했어요
+                    예시시 예시동 12-3 주말에 왔어요       | 주말에 왔어요
+                    """)
+    void addressBeforeSimilarWord(String review, String expected) {
+        assertThat(ReviewSanitizer.sanitize(review).strip()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
     @DisplayName("개인정보가 아닌 후기는 그대로 둔다")
     @ValueSource(
             strings = {
@@ -68,7 +90,19 @@ class ReviewSanitizerTest {
                 "맛없는 건 아님. 장난아님",
                 "주문번호 확인도 안 하고 보냈어요",
                 "주소를 잘못 봤대요",
-                "12,000원인데 2026-12-28에 1시간 30분 걸렸어요"
+                "12,000원인데 2026-12-28에 1시간 30분 걸렸어요",
+                "그래도 바로 3만원 환불해 주셨어요",
+                "그래도 바로 3만 5천 원 돌려주셨어요",
+                "역시 별로 2천원 값도 못해요",
+                "그래도 별로 1만 원짜리 맛은 아니에요",
+                "다시 바로 5백원 깎아 주셨어요",
+                "그래도 앞으로 2주 뒤에 또 갈게요",
+                "그래도 앞으로 2주에 한 번은 올게요",
+                "다시 우리 3주년에 시킬게요",
+                "다시 바로 2달 뒤에 올게요",
+                "다시 바로 10퍼센트 할인",
+                "다시 바로 10 퍼센트 할인",
+                "다시 바로 10프로 할인"
             })
     void ordinaryReview(String review) {
         assertThat(ReviewSanitizer.sanitize(review)).isEqualTo(review);
