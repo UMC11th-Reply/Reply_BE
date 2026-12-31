@@ -344,6 +344,24 @@ class PushSendTest {
     }
 
     @Test
+    @DisplayName("보내려는 사이에 다른 회원이 로그인한 휴대폰에는 이전 회원의 알림을 보내지 않는다")
+    void ownerChanged() {
+        long other = createMember();
+        create(NotificationType.CREDIT_LOW);
+        willAnswer(
+                        call -> {
+                            deviceTokenCommandService.register(other, token);
+                            return new PushSetting(true, true, true, true);
+                        })
+                .given(pushSettingReader)
+                .read(memberId);
+
+        pushSender.send();
+
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
     @DisplayName("한 번에 가져오는 100개를 넘어도 모두 한 번씩 보낸다")
     void manyNotifications() {
         IntStream.rangeClosed(1, 201).forEach(i -> create(NotificationType.CREDIT_LOW, "c" + i));

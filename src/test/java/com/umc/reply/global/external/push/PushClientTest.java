@@ -40,18 +40,7 @@ class PushClientTest {
 
     @BeforeEach
     void setUp() {
-        pushClient =
-                new PushClient(
-                        FirebaseOptions.builder()
-                                .setCredentials(
-                                        GoogleCredentials.create(
-                                                new AccessToken(
-                                                        "access-token",
-                                                        Date.from(
-                                                                Instant.now().plusSeconds(3600)))))
-                                .setProjectId("reply-test")
-                                .setHttpTransport(new FakeFcm())
-                                .build());
+        pushClient = createClient();
     }
 
     @AfterEach
@@ -132,9 +121,28 @@ class PushClientTest {
     }
 
     @Test
+    @DisplayName("한 JVM에서 서버를 여러 번 켜고 꺼도 서로 방해하지 않는다")
+    void severalClients() {
+        createClient().close();
+
+        assertThat(pushClient.send(messages("device-gone"))).containsExactly("device-gone");
+    }
+
+    @Test
     @DisplayName("기기 토큰은 글자로 바꿔도 드러나지 않는다")
     void hideToken() {
         assertThat(message("device-ok")).hasToString("PushMessage[]");
+    }
+
+    private PushClient createClient() {
+        AccessToken accessToken =
+                new AccessToken("access-token", Date.from(Instant.now().plusSeconds(3600)));
+        return new PushClient(
+                FirebaseOptions.builder()
+                        .setCredentials(GoogleCredentials.create(accessToken))
+                        .setProjectId("reply-test")
+                        .setHttpTransport(new FakeFcm())
+                        .build());
     }
 
     private static List<PushMessage> messages(String... tokens) {

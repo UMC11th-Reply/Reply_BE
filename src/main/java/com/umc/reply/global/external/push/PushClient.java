@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,8 +42,12 @@ public class PushClient {
         this(credentials == null ? null : options(credentials));
     }
 
+    /** 이름을 정하지 않으면 테스트처럼 한 JVM에서 서버를 여러 번 켤 때 이름이 겹쳐 켜지지 않는다. */
     PushClient(FirebaseOptions options) {
-        this.firebaseApp = options == null ? null : FirebaseApp.initializeApp(options);
+        this.firebaseApp =
+                options == null
+                        ? null
+                        : FirebaseApp.initializeApp(options, "push-" + UUID.randomUUID());
     }
 
     private static FirebaseOptions options(Resource credentials) throws IOException {

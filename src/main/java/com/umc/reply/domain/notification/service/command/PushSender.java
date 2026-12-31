@@ -59,20 +59,23 @@ public class PushSender {
     }
 
     private void send(List<Notification> notifications, PushSettingReader pushSettingReader) {
+        List<Notification> allowed =
+                notifications.stream()
+                        .filter(notification -> isAllowed(notification, pushSettingReader))
+                        .toList();
+        // 그사이 다른 회원이 로그인한 휴대폰으로 가지 않게 기기는 보내기 직전에 읽는다.
         Map<Long, List<DeviceToken>> devices =
                 deviceTokenRepository
                         .findAllByMemberIdIn(
-                                notifications.stream()
+                                allowed.stream()
                                         .map(Notification::getMemberId)
                                         .collect(Collectors.toSet()))
                         .stream()
                         .collect(Collectors.groupingBy(DeviceToken::getMemberId));
         List<PushMessage> messages =
-                notifications.stream()
-                        .filter(notification -> devices.containsKey(notification.getMemberId()))
-                        .filter(notification -> isAllowed(notification, pushSettingReader))
+                allowed.stream()
                         .flatMap(notification ->
-                                devices.get(notification.getMemberId()).stream()
+                                devices.getOrDefault(notification.getMemberId(), List.of()).stream()
                                         .map(device -> toMessage(notification, device)))
                         .toList();
         List<String> unregistered = pushClient.send(messages);
