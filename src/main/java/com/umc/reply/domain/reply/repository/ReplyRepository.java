@@ -1,19 +1,45 @@
 package com.umc.reply.domain.reply.repository;
 
 import com.umc.reply.domain.reply.entity.Reply;
+import com.umc.reply.domain.reply.enums.ReviewSituation;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-public interface ReplyRepository extends JpaRepository<Reply, Long> {
+public interface ReplyRepository
+        extends JpaRepository<Reply, Long>, JpaSpecificationExecutor<Reply> {
 
     /** 재시도인지 비교할 때 원인도 필요하므로 함께 읽는다. */
     @EntityGraph(attributePaths = "causes")
     Optional<Reply> findByStoreIdAndRequestKey(long storeId, UUID requestKey);
+
+    @EntityGraph(attributePaths = "causes")
+    Optional<Reply> findByIdAndStoreId(long id, long storeId);
+
+    /** 이 상황인 답글에 붙은 원인마다 건수를 센다. 나머지 조건은 {@link ReplySpecification#searched}와 같다. */
+    @Query(
+            """
+            select c as cause, count(c) as count
+            from Reply r join r.causes c
+            where r.storeId = :storeId and r.createdAt >= :from and r.createdAt < :to
+              and (lower(r.review) like :keywordPattern escape '!'
+                   or lower(r.content) like :keywordPattern escape '!')
+              and r.situation in :situations
+            group by c
+            """)
+    List<ReplyCauseCount> countCauses(
+            long storeId,
+            Instant from,
+            Instant to,
+            String keywordPattern,
+            Collection<ReviewSituation> situations);
 
     /** 같은 키가 이미 있으면 0이다. 같은 키를 저장하는 중인 요청이 있으면 끝날 때까지 기다린다. */
     @Modifying
