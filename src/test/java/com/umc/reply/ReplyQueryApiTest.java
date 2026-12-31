@@ -198,6 +198,7 @@ class ReplyQueryApiTest {
             ignoreLeadingAndTrailingWhitespace = false,
             value = {
                 "고소|0",
+                "\u1100\u1169\u1109\u1169|0",
                 "죄송|1",
                 " Latte |0",
                 "0%|2",

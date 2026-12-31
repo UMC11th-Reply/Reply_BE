@@ -14,6 +14,7 @@ import com.umc.reply.domain.store.service.query.StoreIdQueryService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.InvalidInputException;
 import com.umc.reply.global.pagination.TimeCursor;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Comparator;
@@ -90,7 +91,12 @@ public class ReplyQueryService {
 
     /** 검색어에 든 %와 _도 글자 그대로 찾는다. 검색어가 없으면 모든 글에 맞는다. */
     private static String patternOf(String keyword) {
-        String word = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
+        if (keyword == null) {
+            return "%";
+        }
+        // 리뷰는 자모를 합쳐 저장하므로 자모가 나뉜 검색어도 합친다.
+        String word =
+                Normalizer.normalize(keyword, Normalizer.Form.NFC).strip().toLowerCase(Locale.ROOT);
         return "%" + word.replaceAll("[!%_]", "!$0") + "%";
     }
 
