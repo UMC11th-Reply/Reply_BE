@@ -170,11 +170,15 @@ class ReplyControllerTest {
                     """
                     "situation":"COMPLAINT" | "situation":"ANGRY"
                     "situation":"COMPLAINT" | "situation":0
+                    "situation":"COMPLAINT" | "situation":"0"
                     "situation":"COMPLAINT" | "situation":""
                     "causes":["PACKAGING"]  | "causes":["WEATHER"]
+                    "causes":["PACKAGING"]  | "causes":[0]
                     "causes":["PACKAGING"]  | "causes":"PACKAGING"
                     "rating":3              | "rating":"좋아요"
                     "rating":3              | "rating":3.5
+                    "rating":3              | "rating":"3"
+                    "rating":3              | "rating":70000
                     "generationId":101      | "generationId":"가"
                     """)
     void unreadable(String original, String changed) throws Exception {

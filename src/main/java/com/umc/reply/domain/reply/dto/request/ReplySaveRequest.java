@@ -12,6 +12,11 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.hibernate.validator.constraints.CodePointLength;
 import org.hibernate.validator.constraints.UniqueElements;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** 공백은 DB와 같은 기준으로 본다. 널 문자(U+0000)는 PostgreSQL에 저장할 수 없다. */
 @MatchesReview
@@ -36,6 +41,7 @@ public record ReplySaveRequest(
         @Schema(description = "별점. 고르지 않았거나 리뷰가 없으면 null", example = "3", nullable = true)
                 @Min(value = 1, message = "별점은 1부터 5까지입니다.")
                 @Max(value = 5, message = "별점은 1부터 5까지입니다.")
+                @JsonDeserialize(using = RatingDeserializer.class)
                 Short rating,
         @Schema(description = "상황. 리뷰가 있으면 필수, 없으면 null", example = "COMPLAINT", nullable = true)
                 ReviewSituation situation,
@@ -55,5 +61,16 @@ public record ReplySaveRequest(
     @Override
     public String toString() {
         return "ReplySaveRequest[generationId=" + generationId + "]";
+    }
+
+    /** 3.5를 3으로 바꾸지 않고 400으로 답한다. */
+    static class RatingDeserializer extends ValueDeserializer<Short> {
+
+        @Override
+        public Short deserialize(JsonParser parser, DeserializationContext context) {
+            return parser.hasToken(JsonToken.VALUE_NUMBER_INT)
+                    ? parser.getShortValue()
+                    : (Short) context.handleUnexpectedToken(Short.class, parser);
+        }
     }
 }
