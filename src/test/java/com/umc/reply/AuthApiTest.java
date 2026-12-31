@@ -243,6 +243,9 @@ class AuthApiTest {
                 .andExpect(status().isOk());
         assertThat(deviceTokens(memberId)).containsExactlyInAnyOrder(mine, otherDevice);
 
+        send(LOGOUT, logoutBody(refreshToken(login), "\\u0000"), accessToken(login))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
         send(LOGOUT, logoutBody(refreshToken(login), mine), accessToken(login))
                 .andExpect(status().isOk());
         assertThat(deviceTokens(memberId)).containsExactly(otherDevice);
