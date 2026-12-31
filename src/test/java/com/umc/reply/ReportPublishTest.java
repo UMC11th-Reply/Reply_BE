@@ -302,6 +302,64 @@ class ReportPublishTest {
     }
 
     @Test
+    @DisplayName("AI가 늦게 실패하면 실패한 때부터 기다린다")
+    void slowFailure() throws Exception {
+        // given
+        add("2026-12-05T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        willAnswer(
+                        call -> {
+                            setNow("2027-01-01T00:20:00+09:00");
+                            throw new IllegalStateException();
+                        })
+                .given(reportWriter)
+                .write(any());
+        reportPublisher.publish();
+
+        // when
+        setNow("2027-01-01T00:25:00+09:00");
+        reportPublisher.publish();
+
+        // then
+        then(reportWriter).should(times(1)).write(any());
+
+        // when
+        writes("라떼 칭찬이 많았어요.");
+        setNow("2027-01-01T00:35:00+09:00");
+        reportPublisher.publish();
+
+        // then
+        expectArrival("2027-01-01T00:35:00+09:00");
+    }
+
+    @Test
+    @DisplayName("성공하고 나서 다시 만들게 되면 실패 횟수를 처음부터 센다")
+    void retryAfterSuccess() throws Exception {
+        // given
+        long deleted = add("2026-12-05T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        add("2026-12-06T12:00:00+09:00", "라떼 향이 좋아요.", "PRAISE");
+        ReportDraft draft = draft("라떼 칭찬이 많았어요.");
+        given(reportWriter.write(any()))
+                .willThrow(new IllegalStateException())
+                .willReturn(draft)
+                .willThrow(new IllegalStateException())
+                .willReturn(draft);
+        reportPublisher.publish();
+        setNow("2027-01-01T00:15:00+09:00");
+        reportPublisher.publish();
+        call(delete("/api/v1/replies/" + deleted)).andExpect(status().isOk());
+
+        // when
+        setNow("2027-01-01T00:25:00+09:00");
+        reportPublisher.publish();
+        setNow("2027-01-01T00:35:00+09:00");
+        reportPublisher.publish();
+
+        // then
+        then(reportWriter).should(times(4)).write(any());
+        assertThat(needsRefresh()).isFalse();
+    }
+
+    @Test
     @DisplayName("다시 불러도 소용없는 실패면 한 번만 부르고, 서버를 다시 켜면 다시 부른다")
     void nonRetryable() throws Exception {
         // given

@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ReportPublisher {
 
-    /** 0시 5분부터 5시 15분까지 부른다. 도착 푸시를 보내는 아침 9시 전에 끝난다. */
+    /** AI가 바로 실패하면 0시 5분부터 5시 15분까지 부른다. 도착 푸시를 보내는 아침 9시 전에 끝내려고 정한 값이다. */
     private static final int MAX_ATTEMPTS = 6;
 
     private static final Duration FIRST_WAIT = Duration.ofMinutes(10);
@@ -54,14 +54,12 @@ public class ReportPublisher {
         if (reportWriter == null) {
             return;
         }
-        // 실행이 몇 초 늦어져도 다음 차례를 건너뛰지 않게 분까지만 본다.
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MINUTES);
         reportPublishCommandService.prepare(YearMonth.now(clock).minusMonths(1));
         List<MonthlyReport> reports = monthlyReportRepository.findAllByNeedsRefreshTrueOrderById();
         retries.keySet().retainAll(reports.stream().map(MonthlyReport::getId).toList());
         for (MonthlyReport report : reports) {
             try {
-                write(report, reportWriter, now);
+                write(report, reportWriter);
             } catch (RuntimeException e) {
                 // 예외 메시지에 리뷰가 섞일 수 있어 종류만 남긴다.
                 log.warn(
@@ -72,7 +70,7 @@ public class ReportPublisher {
         }
     }
 
-    private void write(MonthlyReport report, ReportWriter reportWriter, Instant now) {
+    private void write(MonthlyReport report, ReportWriter reportWriter) {
         long reportId = report.getId();
         ReportMaterial material =
                 reportQueryService.getMaterial(
@@ -83,21 +81,28 @@ public class ReportPublisher {
         }
         Retry retry = retries.get(reportId);
         if (retry == null || !retry.replyIds().equals(material.replyIds())) {
-            retry = new Retry(material.replyIds(), 0, now);
+            retry = new Retry(material.replyIds(), 0, Instant.MIN);
         }
-        if (now.isBefore(retry.nextAt())) {
+        if (now().isBefore(retry.nextAt())) {
             return;
         }
         try {
             reportPublishCommandService.save(reportId, material, reportWriter.write(material));
+            // 저장하자마자 답글이 지워져 다시 만들게 되면 처음부터 센다.
+            retries.remove(reportId);
         } catch (RuntimeException e) {
-            Retry next = retry.fail(now, !(e instanceof NonRetryableReportException));
+            Retry next = retry.fail(now(), !(e instanceof NonRetryableReportException));
             retries.put(reportId, next);
             if (next.isStopped()) {
                 log.error("리포트를 더 만들지 않습니다. 원인을 고치고 서버를 다시 켜면 만듭니다. reportId={}", reportId);
             }
             throw e;
         }
+    }
+
+    /** 실행이 몇 초 늦어져도 다음 차례를 건너뛰지 않게 분까지만 본다. */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MINUTES);
     }
 
     /**
