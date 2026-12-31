@@ -50,7 +50,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_PASSWORD` | DB 비밀번호 |
 | `STORAGE_BUCKET` | 문의 사진을 올리는 S3 버킷. 비어 있으면 사진 첨부만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` 권한이 필요합니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고

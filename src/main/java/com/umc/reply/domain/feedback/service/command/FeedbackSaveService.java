@@ -74,8 +74,10 @@ class FeedbackSaveService {
                         .findByMemberIdAndRequestKey(memberId, requestKey)
                         .orElseThrow()
                         .getId();
-        for (int i = 0; i < imageKeys.size(); i++) {
-            if (feedbackImageRepository.insertIfAbsent(feedbackId, i + 1, imageKeys.get(i)) == 0) {
+        // 같은 사진들을 다른 순서로 보낸 요청과 서로 기다리지 않게 키 순서로 저장한다.
+        for (String imageKey : imageKeys.stream().sorted().toList()) {
+            int position = imageKeys.indexOf(imageKey) + 1;
+            if (feedbackImageRepository.insertIfAbsent(feedbackId, position, imageKey) == 0) {
                 throw new BusinessException(FeedbackErrorCode.IMAGE_INVALID);
             }
         }

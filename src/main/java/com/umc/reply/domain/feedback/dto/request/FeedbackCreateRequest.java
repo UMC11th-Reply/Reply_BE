@@ -44,6 +44,22 @@ public record FeedbackCreateRequest(
     }
 
     private static String normalize(String value) {
-        return value == null || value.matches("(?U)\\s*") ? null : value.strip();
+        if (value == null) {
+            return null;
+        }
+        int start = 0;
+        int end = value.length();
+        while (start < end && isBlank(value.charAt(start))) {
+            start++;
+        }
+        while (start < end && isBlank(value.charAt(end - 1))) {
+            end--;
+        }
+        return start == end ? null : value.substring(start, end);
+    }
+
+    /** strip()이 남기는 줄바꿈 없는 공백(U+00A0)과 U+0085도 공백으로 본다. */
+    private static boolean isBlank(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\u0085';
     }
 }
