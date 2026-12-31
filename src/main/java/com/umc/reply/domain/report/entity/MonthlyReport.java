@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,8 +30,14 @@ public class MonthlyReport {
 
     /** 고쳐볼 점 */
     @JdbcTypeCode(SqlTypes.JSON)
-    private String improvement;
+    private ReportImprovement improvement;
 
     /** 답글이 바뀌어 문구를 다시 만들어야 하는지 */
     private boolean needsRefresh;
+
+    /** 도착한 시각. 아직 발행하지 않았으면 null */
+    private Instant publishedAt;
+
+    /** 마이에서 처음 읽은 시각 */
+    private Instant readAt;
 }

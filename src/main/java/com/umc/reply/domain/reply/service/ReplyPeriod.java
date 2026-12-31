@@ -42,6 +42,10 @@ public record ReplyPeriod(Instant from, Instant to) {
                         MONTH,
                         YearMonth::from,
                         "YYYY-MM 형식의 유효한 월을 입력해 주세요.");
+        return ofMonth(month, zone);
+    }
+
+    public static ReplyPeriod ofMonth(YearMonth month, ZoneId zone) {
         return between(month.atDay(1), month.plusMonths(1).atDay(1), zone);
     }
 
