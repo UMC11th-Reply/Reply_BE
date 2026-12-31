@@ -18,6 +18,7 @@ import com.umc.reply.domain.reply.dto.response.ReplySaveResponse;
 import com.umc.reply.domain.reply.enums.ReviewCause;
 import com.umc.reply.domain.reply.enums.ReviewSituation;
 import com.umc.reply.domain.reply.service.command.ReplyCommandService;
+import com.umc.reply.domain.reply.service.command.ReplyDeleteCommandService;
 import com.umc.reply.domain.reply.service.query.ReplyQueryService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
@@ -58,6 +59,7 @@ class ReplyControllerTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private ReplyCommandService replyCommandService;
     @MockitoBean private ReplyQueryService replyQueryService;
+    @MockitoBean private ReplyDeleteCommandService replyDeleteCommandService;
 
     @Test
     @DisplayName("저장하면 201과 답글 번호, 시간대가 있는 저장 시각을 받는다")

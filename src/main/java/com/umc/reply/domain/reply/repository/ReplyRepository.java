@@ -41,6 +41,27 @@ public interface ReplyRepository
             String keywordPattern,
             Collection<ReviewSituation> situations);
 
+    /** 지운 답글의 저장 시각을 돌려준다. 원인과 분석값은 DB가 함께 지운다. */
+    @Query(
+            value =
+                    """
+                    DELETE FROM reply WHERE id = :id AND store_id = :storeId
+                    RETURNING created_at
+                    """,
+            nativeQuery = true)
+    Optional<Instant> deleteByIdAndStoreId(long id, long storeId);
+
+    /** 지운 답글마다 저장 시각을 돌려준다. */
+    @Query(
+            value =
+                    """
+                    DELETE FROM reply
+                    WHERE store_id = :storeId AND created_at >= :from AND created_at < :to
+                    RETURNING created_at
+                    """,
+            nativeQuery = true)
+    List<Instant> deleteAllByPeriod(long storeId, Instant from, Instant to);
+
     /** 같은 키가 이미 있으면 0이다. 같은 키를 저장하는 중인 요청이 있으면 끝날 때까지 기다린다. */
     @Modifying
     @Query(

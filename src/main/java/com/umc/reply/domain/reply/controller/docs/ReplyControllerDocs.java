@@ -2,6 +2,7 @@ package com.umc.reply.domain.reply.controller.docs;
 
 import com.umc.reply.domain.reply.dto.request.ReplySaveRequest;
 import com.umc.reply.domain.reply.dto.request.ReplySearchRequest;
+import com.umc.reply.domain.reply.dto.response.ReplyDeleteAllResponse;
 import com.umc.reply.domain.reply.dto.response.ReplyListResponse;
 import com.umc.reply.domain.reply.dto.response.ReplyResponse;
 import com.umc.reply.domain.reply.dto.response.ReplySaveResponse;
@@ -49,4 +50,26 @@ public interface ReplyControllerDocs {
 
     @Operation(summary = "[F102] 답글 상세", description = "- 404: REPLY_NOT_FOUND (지웠거나 내 가게의 답글이 아님)")
     ApiResponse<ReplyResponse> getMyReply(long memberId, @Positive long replyId);
+
+    @Operation(
+            summary = "[F102] 답글 단건 삭제",
+            description =
+                    """
+                    저장한 달과 다음 달 리포트의 문구를 비우고 다시 만들게 합니다. 쓴 횟수는 돌아오지 않습니다.
+                    - 404: REPLY_NOT_FOUND (이미 지웠거나 내 가게의 답글이 아님)
+                    """)
+    ApiResponse<Void> delete(long memberId, @Positive long replyId);
+
+    @Operation(
+            summary = "[F101] 답글 전체 삭제",
+            description =
+                    """
+                    기간을 보내면 그 기간의 답글만, 보내지 않으면 모든 답글을 지웁니다. 검색어, 필터, 월은 받지 않습니다.
+                    그사이 새로 저장한 답글까지 지울 수 있으니 실패해도 자동으로 다시 보내지 않습니다.
+                    - 400: COMMON_INVALID_INPUT (시작일이나 종료일 하나만 보냄). 아무것도 지우지 않습니다.
+                    """)
+    ApiResponse<ReplyDeleteAllResponse> deleteAll(
+            long memberId,
+            @Parameter(description = "시작일(한국 시간). YYYY-MM-DD이고 종료일과 함께 보냄") String startDate,
+            @Parameter(description = "종료일(한국 시간). 당일을 포함함") String endDate);
 }
