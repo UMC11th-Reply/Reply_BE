@@ -260,6 +260,21 @@ class ReportApiTest {
     }
 
     @Test
+    @DisplayName("개인정보를 지워 빈 글이 된 리뷰는 건수에만 넣고 칭찬 리뷰로 보여 주지 않는다")
+    void blankReview() throws Exception {
+        // given
+        addReport("2026-11");
+        add("2026-11-01T12:00:00+09:00", "라떼가 고소해요.", "PRAISE");
+        add("2026-11-02T12:00:00+09:00", "쿠키가 맛있어요.", "PRAISE");
+        add("2026-11-03T12:00:00+09:00", "", "PRAISE");
+
+        // when & then
+        call(get(NOVEMBER))
+                .andExpect(jsonPath("$.data.counts.praise").value(3))
+                .andExpect(values("praiseQuotes[*].review", "쿠키가 맛있어요.", "라떼가 고소해요."));
+    }
+
+    @Test
     @DisplayName("원인, 메뉴, 요청은 많은 순으로 3개, 칭찬 리뷰는 최신순으로 2개까지 준다")
     void limits() throws Exception {
         // given
