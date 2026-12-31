@@ -142,8 +142,10 @@ class ReplyControllerTest {
                     "content":"죄송합니다."     | "content":""                        | content
                     "content":"죄송합니다."     | "content":" \\n\\u00a0\\u3000"       | content
                     "content":"죄송합니다."     | "content":"가\\u0000"               | content
+                    "content":"죄송합니다."     | "content":"가\\ud83d"               | content
                     "review":"포장이 아쉬웠어요." | "review":"  "                       | review
                     "review":"포장이 아쉬웠어요." | "review":"가\\u0000"                | review
+                    "review":"포장이 아쉬웠어요." | "review":"\\ude00가"                | review
                     "rating":3                | "rating":0                          | rating
                     "rating":3                | "rating":6                          | rating
                     "situation":"COMPLAINT"   | "situation":null                    | situation

@@ -18,7 +18,6 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
-/** 공백은 DB와 같은 기준으로 본다. 널 문자(U+0000)는 PostgreSQL에 저장할 수 없다. */
 @MatchesReview
 public record ReplySaveRequest(
         @Schema(description = "답글을 만든 내 생성 기록 번호", example = "101")
@@ -30,13 +29,13 @@ public record ReplySaveRequest(
                         maxLength = 1000,
                         nullable = true)
                 @Pattern(regexp = HAS_TEXT, message = "리뷰가 없으면 null로 보내 주세요.")
-                @Pattern(regexp = NO_NULL_CHARACTER, message = "쓸 수 없는 문자가 있습니다.")
+                @Pattern(regexp = STORABLE, message = "쓸 수 없는 문자가 있습니다.")
                 @CodePointLength(max = 1000, message = "1,000자까지 보낼 수 있습니다.")
                 String review,
         @Schema(description = "답글창에 넣은 답글", example = "불편을 드려 죄송합니다. 포장을 한 번 더 확인하겠습니다.")
                 @NotNull(message = "저장할 답글이 없습니다.")
                 @Pattern(regexp = HAS_TEXT, message = "저장할 답글이 없습니다.")
-                @Pattern(regexp = NO_NULL_CHARACTER, message = "쓸 수 없는 문자가 있습니다.")
+                @Pattern(regexp = STORABLE, message = "쓸 수 없는 문자가 있습니다.")
                 String content,
         @Schema(description = "별점. 고르지 않았거나 리뷰가 없으면 null", example = "3", nullable = true)
                 @Min(value = 1, message = "별점은 1부터 5까지입니다.")
@@ -54,8 +53,11 @@ public record ReplySaveRequest(
                 @NotNull(message = "긴급 여부를 보내 주세요.")
                 Boolean urgent) {
 
+    /** 전각 공백처럼 눈에 보이지 않는 글자만 있어도 빈 글로 본다. */
     private static final String HAS_TEXT = "(?sU).*\\S.*";
-    private static final String NO_NULL_CHARACTER = "[^\\x00]*";
+
+    /** 널 문자와 반만 남은 이모지(짝이 없는 서러게이트)는 PostgreSQL에 그대로 저장할 수 없다. */
+    private static final String STORABLE = "[^\\x00\\p{Cs}]*";
 
     /** 리뷰와 답글이 로그에 섞이지 않게 한다. */
     @Override
