@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -28,13 +29,21 @@ public class GlobalExceptionHandler {
         return toResponse(e.getErrorCode());
     }
 
+    @ExceptionHandler(InvalidInputException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleInvalidInput(
+            InvalidInputException e) {
+        ErrorCode errorCode = e.getErrorCode();
+        return ResponseEntity.status(errorCode.getStatus())
+                .body(ApiResponse.failure(errorCode, e.getErrors()));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(
             MethodArgumentNotValidException e) {
         Map<String, String> errors = new LinkedHashMap<>();
         e.getBindingResult()
                 .getFieldErrors()
-                .forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+                .forEach(error -> errors.putIfAbsent(error.getField(), messageOf(error)));
         ErrorCode errorCode = CommonErrorCode.INVALID_INPUT;
         return ResponseEntity.status(errorCode.getStatus())
                 .body(ApiResponse.failure(errorCode, errors));
@@ -82,6 +91,11 @@ public class GlobalExceptionHandler {
                 e.getClass().getName(),
                 trace.length > 0 ? trace[0] : "unknown");
         return toResponse(CommonErrorCode.INTERNAL_ERROR);
+    }
+
+    /** 형식이 달라 읽지 못한 값에는 Spring의 영어 설명과 클래스 이름 대신 안내 문구를 보낸다. */
+    private String messageOf(FieldError error) {
+        return error.isBindingFailure() ? "값의 형식을 확인해 주세요." : error.getDefaultMessage();
     }
 
     private ResponseEntity<ApiResponse<Void>> toResponse(ErrorCode errorCode) {
