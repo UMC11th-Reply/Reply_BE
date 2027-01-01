@@ -11,8 +11,8 @@ final class ToneSampleContent {
     private static final Pattern PHONE =
             Pattern.compile(
                     "(?:(?:연락처|전화번호)\\s*[:：]?\\s*)?"
-                            + "(?:\\+82[-. ]?|0)(?:1[016789]|2|[3-6][1-5]|70|50\\d?)[-. ]?\\d{3,4}[-. ]?\\d{4}");
-    private static final Pattern ADDRESS_LABEL = Pattern.compile("주소\\h*[:：][^,\\v]*");
+                            + "(?:\\+82(?:[-.]|[\\h\\v]++)?|0)(?:1[016789]|2|[3-6][1-5]|70|50\\d?)(?:[-.]|[\\h\\v]++)?\\d{3,4}(?:[-.]|[\\h\\v]++)?\\d{4}");
+    private static final Pattern ADDRESS_LABEL = Pattern.compile("주소[\\h\\v]*[:：][^,\\v]*");
     private static final Pattern IDENTIFIER =
             Pattern.compile(
                     "("
@@ -45,13 +45,13 @@ final class ToneSampleContent {
     }
 
     static String redact(String input) {
-        // 주소를 지울 때는 줄 경계를 유지하고, 공백 정리로 새로 드러난 식별자도 제거한다.
+        // 주소 패턴이 다음 줄의 일반 문장까지 지우지 않도록 줄바꿈은 모든 검사가 끝난 뒤에 합친다.
         String previous;
         do {
             previous = input;
             input = redactOnce(previous);
         } while (!input.equals(previous));
-        return input;
+        return WHITESPACE.matcher(input).replaceAll(" ").strip();
     }
 
     private static String redactOnce(String input) {
@@ -68,7 +68,6 @@ final class ToneSampleContent {
         // '주소: 예시로'가 먼저 지워지면 다음 줄의 건물 번호가 남는다.
         masked = ADDRESS_LABEL.matcher(masked).replaceAll(" ");
         // '예시님로' 같은 도로명을 보존한 채 주소를 검사한 후 호칭을 제거한다.
-        masked = ADDRESSEE.matcher(masked).replaceAll(" ");
-        return WHITESPACE.matcher(masked).replaceAll(" ").strip();
+        return ADDRESSEE.matcher(masked).replaceAll(" ");
     }
 }
