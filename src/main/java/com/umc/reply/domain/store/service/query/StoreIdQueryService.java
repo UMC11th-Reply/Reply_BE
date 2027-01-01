@@ -22,4 +22,12 @@ public class StoreIdQueryService {
                 .optional()
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
     }
+
+    /** 가게 주인의 회원 번호 */
+    public long getMemberId(long storeId) {
+        return jdbc.sql("SELECT member_id FROM store WHERE id = ?")
+                .param(storeId)
+                .query(Long.class)
+                .single();
+    }
 }
