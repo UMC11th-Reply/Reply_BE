@@ -31,7 +31,7 @@ final class ToneSampleContent {
                             + ADDRESS_LABEL.pattern()
                             + ")"
                             + "|(?U:(?:주문\\s*번호|닉네임)\\s*[:：#]?\\s*)[\\p{L}\\d_.@+-]+"
-                            + "|[\\w.+-]*@[\\p{L}\\d_.-]+");
+                            + "|[\\p{L}\\p{M}\\d_.%+-]*@[\\p{L}\\d_.-]+");
     private static final Pattern ADDRESSEE =
             Pattern.compile("(?<![\\p{L}\\d_])(?!(?:고객|손|사장)님)[\\p{L}\\d_]+님");
     // '앞으로 10 번', '서비스로 2개' 같은 일반 문구와 도로명·지번을 구분한다.
