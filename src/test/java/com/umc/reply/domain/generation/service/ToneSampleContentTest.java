@@ -83,6 +83,13 @@ class ToneSampleContentTest {
         assertThat(ToneSampleContent.clean(content)).isEqualTo(content);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"닉네임: (010)1234-5678", "주문 번호# 010 - 1234 - 5678", "닉네임:\n(02)123-4567"})
+    void removesTheLabelWithPhoneWithoutConsumingNextSentence(String identifier) {
+        assertThat(ToneSampleContent.clean(identifier + "\n감사합니다")).isEqualTo("감사합니다");
+    }
+
     @Test
     void keepsOrdinaryPhraseAcrossLineBreak() {
         assertThat(ToneSampleContent.clean("앞으로\n10 번")).isEqualTo("앞으로 10 번");
