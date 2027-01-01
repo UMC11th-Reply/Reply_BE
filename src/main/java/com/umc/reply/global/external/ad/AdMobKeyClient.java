@@ -22,7 +22,8 @@ import org.springframework.web.client.RestClient;
 public class AdMobKeyClient {
 
     private static final Duration MAX_AGE = Duration.ofHours(24);
-    private static final Duration MIN_REFRESH_INTERVAL = Duration.ofMinutes(1);
+    // 캐시 직후 키가 교체돼도 1초 간격의 재전송 5회 안에 새 키를 조회한다.
+    private static final Duration MIN_REFRESH_INTERVAL = Duration.ofSeconds(3);
     // AdMob은 실패하면 1초 간격으로 다시 보내므로 그보다 짧게 쉰다.
     private static final Duration FAILURE_INTERVAL = Duration.ofMillis(500);
     private static final Duration TIMEOUT = Duration.ofSeconds(3);
@@ -52,7 +53,7 @@ public class AdMobKeyClient {
         return refreshAndFind(keyId);
     }
 
-    /** 모르는 키 번호면 키가 바뀐 것일 수 있어 다시 받는다. 가짜 요청이 몰려도 1분에 한 번만 받는다. */
+    /** 모르는 키 번호면 키가 바뀐 것일 수 있어 다시 받는다. 키 번호가 달라도 갱신 간격은 공유한다. */
     private synchronized Optional<PublicKey> refreshAndFind(long keyId) {
         Duration age = age(cached);
         boolean unknown =

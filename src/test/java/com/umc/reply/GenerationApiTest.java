@@ -140,6 +140,7 @@ class GenerationApiTest {
     @Autowired GenerationService service;
     @Autowired JdbcClient jdbc;
     @Autowired UsageQueryService usage;
+    @Autowired com.umc.reply.domain.generation.service.ToneService tones;
     @MockitoBean ReplyModel model;
     long member;
     UUID key = UUID.randomUUID();
@@ -273,9 +274,8 @@ class GenerationApiTest {
                         "INSERT INTO store_notice(store_id,content,insertion,pinned,sort_order) VALUES (?, '월요일 휴무','EVERY_REPLY',true,1)")
                 .param(store)
                 .update();
-        jdbc.sql("INSERT INTO tone_sample(member_id,content) VALUES (?, '철수님 늘 고맙습니다!')")
-                .param(member)
-                .update();
+        var sample = tones.addSample(member, "홍길동@example.com 철수님 늘 고맙습니다!");
+        assertThat(sample.content()).isEqualTo("늘 고맙습니다!");
         jdbc.sql("INSERT INTO store_banned_word(store_id,word) VALUES (?, '고맙습니다')")
                 .param(store)
                 .update();

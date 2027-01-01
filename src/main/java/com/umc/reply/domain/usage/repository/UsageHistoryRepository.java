@@ -73,17 +73,20 @@ public interface UsageHistoryRepository extends JpaRepository<UsageHistory, Long
             nativeQuery = true)
     void increaseDailyReplyCount(LocalDate date);
 
-    /** 한국 날짜별로 센다. 실패해서 돌려준 횟수는 뺀다. */
+    /** 월별 사용량과 한국 날짜별 집계를 한 SQL로 읽어 예약·취소 중에도 기준 시점을 맞춘다. */
     @Query(
             value =
                     """
-                    SELECT CAST(created_at AT TIME ZONE 'Asia/Seoul' AS date) AS "date",
-                           count(*) AS "count"
-                    FROM usage_history
-                    WHERE monthly_usage_id = :monthlyUsageId AND status <> 'CANCELED'
-                    GROUP BY 1
-                    ORDER BY 1
+                    SELECT m.year_month AS "yearMonth", m.base_count AS "baseCount",
+                           m.ad_count AS "adCount", m.used_count AS "usedCount",
+                           CAST(h.created_at AT TIME ZONE 'Asia/Seoul' AS date) AS "date",
+                           count(h.id) AS "count"
+                    FROM monthly_usage m
+                    LEFT JOIN usage_history h ON h.monthly_usage_id = m.id AND h.status <> 'CANCELED'
+                    WHERE m.member_id = :memberId AND m.year_month = :yearMonth
+                    GROUP BY m.id, 5
+                    ORDER BY 5
                     """,
             nativeQuery = true)
-    List<DailyUsageCount> countByDate(long monthlyUsageId);
+    List<UsageSnapshot> findSnapshot(long memberId, String yearMonth);
 }
