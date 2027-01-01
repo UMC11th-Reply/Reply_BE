@@ -197,6 +197,13 @@ class GenerationApiTest {
         var polished = service.polish(member, UUID.randomUUID(), new Polish("감사드려요", REVIEW, id));
         assertThat(polished.generationId()).isEqualTo(id);
         assertThat(polished.remainingCount()).isEqualTo(29);
+        var retry = service.polish(member, UUID.randomUUID(), new Polish("감사드려요", REVIEW, id));
+        assertThat(retry.generationId()).isEqualTo(id);
+        assertThatThrownBy(() ->
+                        service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, id)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
         assertThat(
                         service.regenerate(
                                         member,

@@ -89,7 +89,10 @@ public class GenerationLedger {
             if (paidAttempt) throw new BusinessException(NOT_FOUND);
             if (!entry.hash().equals(input.inputHash(memberId)))
                 throw new BusinessException(MISMATCH);
-            // REVIEW에서 처음 다듬을 때는 같은 리뷰만, POLISH 재시도는 최초 초안까지 확인한다.
+            if (entry.type().equals("REVIEW")
+                    && input.polishing()
+                    && hasDifferentDraft(memberId, id, input.requestHash(memberId)))
+                throw new BusinessException(MISMATCH);
             if (entry.type().equals("POLISH")
                     && (!input.polishing()
                             || !input.originalPolishHash(memberId)
@@ -112,6 +115,23 @@ public class GenerationLedger {
                 .update();
         if (paidAttempt) charges.reserve(memberId, id);
         return new Attempt(id, token, memberId, paidAttempt);
+    }
+
+    // REVIEW에서 최초 생성 키 외에 키를 기록하는 요청은 다듬기뿐이다. 재생성에는 키가 없다.
+    // 회원과 생성 행을 잠근 상태에서 첫 다듬기 요청의 해시(생성 ID, 리뷰, 초안)를 재사용한다.
+    private boolean hasDifferentDraft(long memberId, long id, String requestHash) {
+        return jdbc.sql(
+                        """
+                        SELECT EXISTS (
+                            SELECT 1 FROM generation_request r
+                            JOIN generation g ON g.id = r.generation_id
+                            WHERE r.member_id = ? AND r.generation_id = ?
+                              AND r.request_key <> g.request_key AND r.request_hash <> ?
+                        )
+                        """)
+                .params(memberId, id, requestHash)
+                .query(Boolean.class)
+                .single();
     }
 
     static void checkDeadline(long started) {
