@@ -24,16 +24,23 @@ final class CandidatePolicy {
 
     static List<Candidate> validate(Context ctx, Result result) {
         Input input = ctx.input();
+        boolean polish = input.text() != null;
         require(
                 "SITUATION",
                 result != null
                         && result.situationUncertain() != null
-                        && result.situation() != null);
+                        && (result.situation() == null) == (input.review() == null));
         require(
                 "CLASSIFICATION",
                 validSet(result.causes(), 2)
                         && validSet(result.urgentReasons(), 4)
                         && validSet(result.noticeIndexes(), ctx.related().size()));
+        require(
+                "NO_REVIEW",
+                input.review() != null
+                        || (!result.situationUncertain()
+                                && result.causes().isEmpty()
+                                && result.urgentReasons().isEmpty()));
         require(
                 "OVERRIDE",
                 input.situation() == null
@@ -42,7 +49,9 @@ final class CandidatePolicy {
                                 && !result.situationUncertain()));
         boolean urgent = !result.urgentReasons().isEmpty();
         boolean one =
-                result.situation() == Situation.PRAISE || result.situation() == Situation.REQUEST;
+                polish
+                        || result.situation() == Situation.PRAISE
+                        || result.situation() == Situation.REQUEST;
         require(
                 "COUNT",
                 result.candidates() != null && result.candidates().size() == (one ? 1 : 3));
@@ -59,7 +68,8 @@ final class CandidatePolicy {
                     "DRAFT",
                     draft != null
                             && draft.content() != null
-                            && draft.content().codePointCount(0, draft.content().length()) <= 1000
+                            && draft.content().codePointCount(0, draft.content().length())
+                                    <= (polish ? 2000 : 1000)
                             && validSet(draft.warnings(), Risk.values().length));
             String body = GenerationInput.mask(draft.content());
             require("BODY", !body.isBlank() && bodies.add(body));
@@ -67,7 +77,7 @@ final class CandidatePolicy {
             risks.addAll(draft.warnings());
             if (!body.equals(draft.content().strip().replaceAll("(?U)\\s+", " ")))
                 risks.add(Risk.PERSONAL_INFO);
-            if ((one && urgent) || draft.strategy() == Strategy.APOLOGY_CONTACT) {
+            if ((one && urgent && !polish) || draft.strategy() == Strategy.APOLOGY_CONTACT) {
                 if (ctx.contact() != null && !ctx.contact().isBlank())
                     body += "\n가게 연락처 " + ctx.contact();
                 else if (!body.contains("문의") && !body.contains("연락")) body += " 가게로 문의해 주세요.";

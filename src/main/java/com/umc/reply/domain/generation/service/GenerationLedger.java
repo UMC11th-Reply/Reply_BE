@@ -52,9 +52,13 @@ public class GenerationLedger {
                     jdbc.sql(
                                     """
                                     INSERT INTO generation (member_id,request_key,type,status,input_hash)
-                                    VALUES (?,?,'REVIEW','REQUESTED',?) RETURNING id
+                                    VALUES (?,?,?,'REQUESTED',?) RETURNING id
                                     """)
-                            .params(memberId, input.key(), input.inputHash(memberId))
+                            .params(
+                                    memberId,
+                                    input.key(),
+                                    input.polishing() ? "POLISH" : "REVIEW",
+                                    input.inputHash(memberId))
                             .query(Long.class)
                             .single();
         }
@@ -76,7 +80,8 @@ public class GenerationLedger {
         boolean paidAttempt = !"SUCCEEDED".equals(entry.status());
         if (input.source() != null) {
             if (paidAttempt) throw new BusinessException(NOT_FOUND);
-            if (!entry.hash().equals(input.inputHash(memberId)) || !entry.type().equals("REVIEW"))
+            if (!entry.hash().equals(input.inputHash(memberId))
+                    || (!input.polishing() && !entry.type().equals("REVIEW")))
                 throw new BusinessException(MISMATCH);
         }
         if (existing == null && input.key() != null) {

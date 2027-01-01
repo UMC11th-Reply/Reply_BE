@@ -20,7 +20,14 @@ public class GenerationService {
         return run(
                 memberId,
                 new GenerationInput(
-                        key, null, request.review(), request.rating(), request.tone(), null, null));
+                        key,
+                        null,
+                        request.review(),
+                        null,
+                        request.rating(),
+                        request.tone(),
+                        null,
+                        null));
     }
 
     public Generated regenerate(long memberId, long id, Regenerate request) {
@@ -30,10 +37,35 @@ public class GenerationService {
                         null,
                         id,
                         request.review(),
+                        null,
                         request.rating(),
                         request.tone(),
                         request.situation(),
                         request.causes()));
+    }
+
+    public Polished polish(long memberId, UUID key, Polish request) {
+        var result =
+                run(
+                        memberId,
+                        new GenerationInput(
+                                key,
+                                request.generationId(),
+                                request.review(),
+                                request.text(),
+                                null,
+                                null,
+                                null,
+                                null));
+        var candidate = result.candidates().getFirst();
+        return new Polished(
+                result.generationId(),
+                candidate.content(),
+                candidate.warnings(),
+                result.remainingCount(),
+                result.situation(),
+                result.causes(),
+                result.urgent());
     }
 
     // 모델을 기다리는 동안 DB 연결이나 행 잠금을 유지하지 않는다.

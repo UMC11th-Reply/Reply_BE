@@ -42,6 +42,10 @@ public class GenerationContext {
     public Context load(long memberId, GenerationInput request) {
         var profile = tones.get(memberId);
         Tone tone = request.tone();
+        if (request.polishing()) {
+            // 별도 말투 칩 없이 정중하게 변환한다. 내 말투를 선택한 경우에만 예시를 참조한다.
+            tone = profile.selectedTone() == Tone.PERSONAL ? Tone.PERSONAL : Tone.POLITE;
+        }
         var store =
                 jdbc.sql(
                                 """
@@ -78,7 +82,9 @@ public class GenerationContext {
                         .forEach(examples::add);
             }
             if (examples.isEmpty()) {
-                throw new BusinessException(ToneErrorCode.PERSONAL_UNAVAILABLE);
+                if (!request.polishing())
+                    throw new BusinessException(ToneErrorCode.PERSONAL_UNAVAILABLE);
+                tone = Tone.POLITE;
             }
         }
         List<String> banned =
@@ -87,17 +93,19 @@ public class GenerationContext {
                         .query(String.class)
                         .list();
         List<String> menus =
-                jdbc
-                        .sql(
-                                "SELECT name FROM store_menu WHERE store_id=? ORDER BY sort_order,id LIMIT 30")
-                        .param(store.id())
-                        .query(String.class)
-                        .list()
-                        .stream()
-                        .map(GenerationInput::mask)
-                        .toList();
+                request.polishing()
+                        ? List.of()
+                        : jdbc
+                                .sql(
+                                        "SELECT name FROM store_menu WHERE store_id=? ORDER BY sort_order,id LIMIT 30")
+                                .param(store.id())
+                                .query(String.class)
+                                .list()
+                                .stream()
+                                .map(GenerationInput::mask)
+                                .toList();
         List<String> always = new ArrayList<>(), related = new ArrayList<>();
-        if (store.enabled()) {
+        if (store.enabled() && !request.polishing()) {
             jdbc.sql(
                             """
                             SELECT content,insertion FROM store_notice WHERE store_id=? AND (pinned OR ? BETWEEN start_date AND end_date)
@@ -115,13 +123,14 @@ public class GenerationContext {
         return new Context(
                 new Input(
                         mask(request.review()),
+                        mask(request.text()),
                         request.rating(),
                         tone,
                         request.situation(),
                         request.causes(),
-                        mask(store.name()),
-                        store.category(),
-                        mask(store.reward()),
+                        request.polishing() ? null : mask(store.name()),
+                        request.polishing() ? null : store.category(),
+                        request.polishing() ? null : mask(store.reward()),
                         menus,
                         banned.stream()
                                 .map(GenerationInput::mask)
@@ -130,7 +139,7 @@ public class GenerationContext {
                         examples,
                         related.stream().map(GenerationInput::mask).toList()),
                 always,
-                store.contact(),
+                request.polishing() ? null : store.contact(),
                 related,
                 banned);
     }

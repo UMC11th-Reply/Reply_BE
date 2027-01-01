@@ -18,6 +18,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Slf4j
 @Component
@@ -31,6 +32,8 @@ public class AnthropicReplyModel implements ReplyModel {
     private final JsonMapper mapper;
     private final String system;
     private final JsonNode schema;
+    private final JsonNode polishWithReview;
+    private final JsonNode polishWithoutReview;
 
     // 외부 응답에서 세 개의 필수 필드를 받아 기존 API의 후보 배열로 변환한다.
     private record Answer(Situation situation, Draft first, Draft second, Draft third) {}
@@ -83,6 +86,20 @@ public class AnthropicReplyModel implements ReplyModel {
         this.schema =
                 mapper.readTree(
                         new ClassPathResource("generation/result.json").getContentAsByteArray());
+        this.polishWithReview = schema.deepCopy();
+        ((ObjectNode) polishWithReview.get("properties"))
+                .putObject("answer")
+                .put("$ref", "#/$defs/polishedAnswer");
+        // 고객 리뷰가 있을 때만 상황 분류를 요구한다. 초안만 있으면 null로 고정한다.
+        this.polishWithoutReview = polishWithReview.deepCopy();
+        ((ObjectNode) polishWithoutReview.at("/$defs/polishedAnswer/properties"))
+                .putObject("situation")
+                .put("type", "null");
+    }
+
+    private JsonNode schemaFor(Input input) {
+        if (input.text() == null) return schema;
+        return input.review() == null ? polishWithoutReview : polishWithReview;
     }
 
     @Override
@@ -111,7 +128,9 @@ public class AnthropicReplyModel implements ReplyModel {
                                             "content",
                                             mapper.writeValueAsString(input))),
                             "output_config",
-                            Map.of("format", Map.of("type", "json_schema", "schema", schema)));
+                            Map.of(
+                                    "format",
+                                    Map.of("type", "json_schema", "schema", schemaFor(input))));
             var request =
                     HttpRequest.newBuilder(endpoint)
                             .timeout(timeout)
