@@ -34,6 +34,7 @@ class ToneSampleContentTest {
                 "서울시 예시구 예시님로 123 감사합니다",
                 "연락처 010 0000 0000",
                 "owner@예시로123.com",
+                "홍길동@example.com",
                 "owner@example.com"
             })
     void rejectsBlankOrOnlyPersonalInformation(String content) {
@@ -99,6 +100,7 @@ class ToneSampleContentTest {
     @ValueSource(
             strings = {
                 "owner@예시로123.com",
+                "홍길동@example.com",
                 "닉네임: 홍길동123",
                 "닉네임:\u00a0예시123",
                 "주문\u2003번호:\u202fABC",
