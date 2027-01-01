@@ -115,6 +115,7 @@ class FeedbackApiTest {
                 "{\"contentType\":\"image/gif\",\"sizeBytes\":1} | FEEDBACK_IMAGE_INVALID",
                 "{\"contentType\":\"image/png\",\"sizeBytes\":10485761} | FEEDBACK_IMAGE_INVALID",
                 "{\"contentType\":\"image/png\",\"sizeBytes\":0} | COMMON_INVALID_INPUT",
+                "{\"contentType\":\"image/png\",\"sizeBytes\":12.5} | COMMON_INVALID_INPUT",
                 "{\"contentType\":\"image/png\"} | COMMON_INVALID_INPUT",
                 "{\"sizeBytes\":1} | COMMON_INVALID_INPUT"
             })
@@ -207,6 +208,8 @@ class FeedbackApiTest {
                 "{\"type\":\"AWKWARD\"} | reason",
                 "{\"type\":\"PRAISE\",\"title\":\"제목\",\"content\":\"내용\",\"reason\":\"LONG\"} | reason",
                 "{\"type\":\"INQUIRY\",\"title\":\"제\\u0000목\",\"content\":\"내용\"} | title",
+                "{\"type\":\"INQUIRY\",\"title\":\"\\ude00제목\",\"content\":\"내용\"} | title",
+                "{\"type\":\"INQUIRY\",\"title\":\"제목\",\"content\":\"문의\\ud83d\"} | content",
                 "{\"type\":\"INQUIRY\",\"title\":\"\\u001c\",\"content\":\"내용\"} | title",
                 "{\"type\":\"INQUIRY\",\"title\":\"제목\",\"content\":\"\\u001f\\u0085\"} | content"
             })
