@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 final class ToneSampleContent {
     private static final Pattern PHONE =
             Pattern.compile(
-                    "(?:(?:연락처|전화번호)\\s*[:：]?\\s*)?"
+                    "(?U:(?:연락처|전화번호)\\s*[:：]?\\s*)?"
                             + "(?:\\+82(?:[-.]|[\\h\\v]++)?|0)(?:1[016789]|2|[3-6][1-5]|70|50\\d?)(?:[-.]|[\\h\\v]++)?\\d{3,4}(?:[-.]|[\\h\\v]++)?\\d{4}");
     private static final Pattern ADDRESS_LABEL = Pattern.compile("주소[\\h\\v]*[:：][^,\\v]*");
     private static final Pattern IDENTIFIER =
@@ -18,7 +18,7 @@ final class ToneSampleContent {
                     "("
                             + ADDRESS_LABEL.pattern()
                             + ")"
-                            + "|(?:주문\\s*번호|닉네임)\\s*[:：#]?\\s*[\\p{L}\\d_.@+-]+"
+                            + "|(?U:(?:주문\\s*번호|닉네임)\\s*[:：#]?\\s*)[\\p{L}\\d_.@+-]+"
                             + "|[\\w.+-]*@[\\p{L}\\d_.-]+");
     private static final Pattern ADDRESSEE =
             Pattern.compile("(?<![\\p{L}\\d_])(?!(?:고객|손|사장)님)[\\p{L}\\d_]+님");
