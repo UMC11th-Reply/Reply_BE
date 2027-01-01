@@ -66,7 +66,9 @@ class ToneSampleContentTest {
                 "예시로12길 34-5 101동 203호",
                 "예시동 12번지",
                 "예시길 23에 위치합니다.",
-                "주소: 예시로 17"
+                "주소: 예시로 17",
+                "주소\n: 서울시 예시구 예시로 123",
+                "주소\r\n： 서울시 예시구 예시로 123"
             })
     void removesAddressButKeepsFollowingSentence(String address) {
         assertThat(ToneSampleContent.clean(address + "\n감사합니다!")).isEqualTo("감사합니다!");

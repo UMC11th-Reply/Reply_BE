@@ -31,6 +31,30 @@ class ToneServiceTest {
     }
 
     @Test
+    void comparesCleanedLegacySamplesOnInsertAndUpdate() {
+        var legacy = new ToneSampleResponse(7, "안녕하세요 010 1234 5678 감사합니다!");
+        var other = new ToneSampleResponse(8, "반갑습니다");
+        when(repository.samples(1))
+                .thenReturn(List.of(new ToneSampleResponse(6, "010 0000 0000"), legacy, other));
+        String raw = "안녕하세요 010\n1234\n5678 감사합니다!";
+        assertThatThrownBy(() -> service.addSample(1, raw))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_DUPLICATE));
+        assertThatThrownBy(() -> service.updateSample(1, 8, raw))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_DUPLICATE));
+        var cleaned = new ToneSampleResponse(7, "안녕하세요 감사합니다!");
+        when(repository.updateSample(1, 7, cleaned.content())).thenReturn(cleaned);
+        assertThat(service.updateSample(1, 7, raw)).isEqualTo(cleaned);
+    }
+
+    @Test
     void emptyUpdateIsRejectedBeforeReadingSettings() {
         assertThatThrownBy(() -> service.update(1, new UpdateToneRequest(null, null)))
                 .isInstanceOfSatisfying(

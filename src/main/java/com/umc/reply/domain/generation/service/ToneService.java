@@ -64,12 +64,16 @@ public class ToneService {
         if (current.content().equals(raw)) return current;
         String content = ToneSampleContent.clean(raw);
         if (current.content().equals(content)) return current;
-        checkDuplicate(samples, content);
+        checkDuplicate(
+                samples.stream().filter(sample -> sample.id() != sampleId).toList(), content);
         return repository.updateSample(memberId, sampleId, content);
     }
 
     private static void checkDuplicate(List<ToneSampleResponse> samples, String content) {
-        if (samples.stream().anyMatch(sample -> sample.content().equals(content)))
+        if (samples.stream()
+                .map(ToneSampleResponse::content)
+                .map(ToneSampleContent::redact)
+                .anyMatch(content::equals))
             throw new BusinessException(ToneErrorCode.SAMPLE_DUPLICATE);
     }
 
