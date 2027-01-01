@@ -25,7 +25,7 @@ public interface ReplyControllerDocs {
                     AI 답글이나 AI 다듬기 결과를 답글창에 넣을 때 부릅니다. 기본 문구를 넣을 때는 부르지 않습니다.
                     같은 키와 같은 내용으로 다시 보내면 처음 저장한 결과를 돌려줍니다. 리뷰의 개인정보는 저장하기 전에 한 번 더 지웁니다.
                     리뷰 없이 다듬었으면 review, rating, situation은 null, causes는 [], urgent는 false로 보냅니다.
-                    - 404: GENERATION_NOT_FOUND
+                    - 404: GENERATION_NOT_FOUND (내 기록이 아니거나, 생성 중이거나 실패한 기록)
                     - 409: COMMON_DUPLICATE_REQUEST (같은 키로 다른 내용을 보냄)
                     """)
     ApiResponse<ReplySaveResponse> save(

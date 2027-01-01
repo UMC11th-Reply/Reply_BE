@@ -14,14 +14,20 @@ public class GenerationOwnerQueryService {
 
     private final JdbcClient jdbc;
 
-    /** 남의 생성 기록도 없는 기록으로 답한다. */
-    public void validateOwner(long memberId, long generationId) {
-        boolean owned =
-                jdbc.sql("SELECT EXISTS (SELECT 1 FROM generation WHERE id = ? AND member_id = ?)")
+    /** 남의 기록과 생성 중이거나 실패한 기록도 없는 기록으로 답한다. */
+    public void validateSucceeded(long memberId, long generationId) {
+        boolean succeeded =
+                jdbc.sql(
+                                """
+                                SELECT EXISTS (
+                                    SELECT 1 FROM generation
+                                    WHERE id = ? AND member_id = ? AND status = 'SUCCEEDED'
+                                )
+                                """)
                         .params(generationId, memberId)
                         .query(Boolean.class)
                         .single();
-        if (!owned) {
+        if (!succeeded) {
             throw new BusinessException(GenerationErrorCode.NOT_FOUND);
         }
     }
