@@ -12,7 +12,7 @@ final class ToneSampleContent {
     private static final String PHONE_SEPARATOR = "[\\h\\v]*+[-.]?[\\h\\v]*+";
     private static final Pattern PHONE =
             Pattern.compile(
-                    "(?U:(?:연락처|전화번호)\\s*[:：]?\\s*)?"
+                    "(?U:(?:연락처|전화번호|닉네임|주문\\s*번호)\\s*[:：#]?\\s*)?"
                             + "(?:\\(0"
                             + PHONE_GROUP
                             + "\\)|(?:\\+82"
