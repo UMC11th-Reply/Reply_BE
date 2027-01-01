@@ -45,6 +45,16 @@ final class ToneSampleContent {
     }
 
     static String redact(String input) {
+        // 주소를 지울 때는 줄 경계를 유지하고, 공백 정리로 새로 드러난 식별자도 제거한다.
+        String previous;
+        do {
+            previous = input;
+            input = redactOnce(previous);
+        } while (!input.equals(previous));
+        return input;
+    }
+
+    private static String redactOnce(String input) {
         String masked = PHONE.matcher(input).replaceAll(" ");
         // 주소 라벨 안의 '닉네임'은 식별자가 아니다. 다음 줄을 소비하지 않고 주소 검사까지 보존한다.
         masked =
