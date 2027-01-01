@@ -245,7 +245,8 @@ class GenerationApiTest {
                         member,
                         key,
                         new Create(
-                                "닉네임:테스트 010-1234-5678 example.name+test@example.com " + REVIEW,
+                                "닉네임:테스트 010-1234-5678 010\n1234\n5678 example.name+test@example.com "
+                                        + REVIEW,
                                 5,
                                 Tone.PERSONAL));
         assertThat(result.candidates().getFirst().content()).endsWith("월요일 휴무");
