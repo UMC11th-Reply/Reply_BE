@@ -232,6 +232,23 @@ class PushSendTest {
         assertThat(sent).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"false, true, 1", "true, false, 0"})
+    @DisplayName("아침 9시 푸시는 알림이 왔을 때가 아니라 9시의 설정을 따른다")
+    void changeBeforeMorning(boolean atArrival, boolean atMorning, int count) {
+        // given
+        givenSetting(new PushSetting(atArrival, true, true, true));
+        create(NotificationType.MONTHLY_REPORT);
+        sendAt("2027-01-01T00:05:00+09:00");
+
+        // when
+        givenSetting(new PushSetting(atMorning, true, true, true));
+        sendAt("2027-01-01T09:00:00+09:00");
+
+        // then
+        assertThat(sent).hasSize(count);
+    }
+
     @Test
     @DisplayName("보내기 전에 앱에서 읽었거나 지운 알림은 보내지 않는다")
     void readOrDeleted() {
