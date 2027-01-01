@@ -87,7 +87,14 @@ class ToneSampleContentTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"owner@예시로123.com", "닉네임: 홍길동123", "주문번호: 예시로123"})
+    @ValueSource(
+            strings = {
+                "owner@예시로123.com",
+                "닉네임: 홍길동123",
+                "닉네임:\u00a0예시123",
+                "주문\u2003번호:\u202fABC",
+                "주문번호: 예시로123"
+            })
     void removesIdentifiersContainingAddressLikeText(String identifier) {
         assertThat(ToneSampleContent.clean(identifier + " 감사합니다!")).isEqualTo("감사합니다!");
     }

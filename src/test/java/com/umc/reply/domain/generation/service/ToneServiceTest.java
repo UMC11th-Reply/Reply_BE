@@ -14,6 +14,8 @@ import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ToneServiceTest {
     private final ToneRepository repository = mock(ToneRepository.class);
@@ -30,13 +32,13 @@ class ToneServiceTest {
         verify(repository, never()).updateSample(anyLong(), anyLong(), anyString());
     }
 
-    @Test
-    void comparesCleanedLegacySamplesOnInsertAndUpdate() {
+    @ParameterizedTest
+    @ValueSource(strings = {"안녕하세요 010\n1234\n5678 감사합니다!", "안녕하세요 닉네임:\u00a0예시123 감사합니다!"})
+    void comparesCleanedLegacySamplesOnInsertAndUpdate(String raw) {
         var legacy = new ToneSampleResponse(7, "안녕하세요 010 1234 5678 감사합니다!");
         var other = new ToneSampleResponse(8, "반갑습니다");
         when(repository.samples(1))
                 .thenReturn(List.of(new ToneSampleResponse(6, "010 0000 0000"), legacy, other));
-        String raw = "안녕하세요 010\n1234\n5678 감사합니다!";
         assertThatThrownBy(() -> service.addSample(1, raw))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
