@@ -410,6 +410,23 @@ class GenerationApiTest {
     }
 
     @Test
+    void polishWithReviewTiesRetryToOriginalDraftWithoutChangingMonthlyUsage() {
+        String text = "감사해요 (010) 1234-5678";
+        long id = service.polish(member, key, new Polish(text, REVIEW, null)).generationId();
+        var retry = service.polish(member, UUID.randomUUID(), new Polish(text, REVIEW, id));
+        assertThat(retry.generationId()).isEqualTo(id);
+        assertThatThrownBy(() ->
+                        service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, id)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
+        verify(model, times(2)).generate(argThat(i -> i.text().equals("감사해요")));
+        var fresh = service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, null));
+        assertThat(fresh.generationId()).isNotEqualTo(id);
+        assertThat(fresh.remainingCount()).isEqualTo(29);
+    }
+
+    @Test
     void polishFirstWithAndWithoutReview() {
         assertThat(service.polish(member, key, new Polish("감사함", REVIEW, null)).situation())
                 .isEqualTo(Situation.PRAISE);

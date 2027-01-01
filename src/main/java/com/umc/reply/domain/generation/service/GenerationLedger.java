@@ -24,7 +24,8 @@ public class GenerationLedger {
 
     private record Original(long id, String hash) {}
 
-    private record Entry(String type, String status, String hash, UUID token) {}
+    private record Entry(
+            String type, String status, String hash, UUID token, String originalRequestHash) {}
 
     @Transactional
     public Attempt begin(long memberId, GenerationInput input) {
@@ -65,7 +66,12 @@ public class GenerationLedger {
         Entry entry =
                 jdbc.sql(
                                 """
-                                SELECT type,status,input_hash,attempt_id FROM generation WHERE id=? AND member_id=? FOR UPDATE
+                                SELECT g.type, g.status, g.input_hash, g.attempt_id, first_request.request_hash
+                                FROM generation g
+                                LEFT JOIN generation_request first_request
+                                  ON first_request.member_id = g.member_id AND first_request.request_key = g.request_key
+                                 AND first_request.generation_id = g.id
+                                WHERE g.id=? AND g.member_id=? FOR UPDATE OF g
                                 """)
                         .params(id, memberId)
                         .query((r, i) ->
@@ -73,15 +79,21 @@ public class GenerationLedger {
                                         r.getString(1),
                                         r.getString(2),
                                         r.getString(3),
-                                        r.getObject(4, UUID.class)))
+                                        r.getObject(4, UUID.class),
+                                        r.getString(5)))
                         .optional()
                         .orElseThrow(() -> new BusinessException(NOT_FOUND));
         if (entry.token() != null) throw new BusinessException(IN_PROGRESS);
         boolean paidAttempt = !"SUCCEEDED".equals(entry.status());
         if (input.source() != null) {
             if (paidAttempt) throw new BusinessException(NOT_FOUND);
-            if (!entry.hash().equals(input.inputHash(memberId))
-                    || (!input.polishing() && !entry.type().equals("REVIEW")))
+            if (!entry.hash().equals(input.inputHash(memberId)))
+                throw new BusinessException(MISMATCH);
+            // REVIEW에서 처음 다듬을 때는 같은 리뷰만, POLISH 재시도는 최초 초안까지 확인한다.
+            if (entry.type().equals("POLISH")
+                    && (!input.polishing()
+                            || !input.originalPolishHash(memberId)
+                                    .equals(entry.originalRequestHash())))
                 throw new BusinessException(MISMATCH);
         }
         if (existing == null && input.key() != null) {

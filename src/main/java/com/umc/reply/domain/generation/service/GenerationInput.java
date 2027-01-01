@@ -78,8 +78,17 @@ record GenerationInput(
     }
 
     String requestHash(long memberId) {
+        return requestHash(memberId, source);
+    }
+
+    // 최초 변환에는 generationId가 없으므로 같은 조건으로 원래 초안과 리뷰를 비교한다.
+    String originalPolishHash(long memberId) {
+        return requestHash(memberId, null);
+    }
+
+    private String requestHash(long memberId, Long generationId) {
         return polishing()
-                ? digest(memberId, "POLISH", source, review, text)
+                ? digest(memberId, "POLISH", generationId, review, text)
                 : digest(memberId, "REVIEW", review, rating, tone);
     }
 

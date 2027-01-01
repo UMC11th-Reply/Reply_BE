@@ -24,5 +24,5 @@ Content-Type: application/json
 - 응답의 `data`에는 `generationId`, `content`, `warnings`, `remainingCount`, `situation`, `causes`, `urgent`가 들어간다. 리뷰가 없으면 상황은 null, 원인은 빈 배열, 긴급 여부는 false다.
 - 기본은 정중한 말투다. 내 말투를 선택했고 사용 가능한 예시가 있으면 말투만 참고한다. 가게 공지와 연락처를 자동으로 붙이지 않는다.
 - 결과는 한 건이다. 공백을 포함해 50자 이하면 툴바에, 51자 이상이면 스크롤 가능한 큰 카드에 전문을 표시한다. 결과를 눌러야 초안을 교체한다.
-- C103에서 생성한 답글을 변환할 때는 같은 고객 리뷰와 해당 생성 ID를 보낸다. 다른 리뷰나 변경한 독립 초안에 기존 ID를 보내면 409 `GENERATION_INPUT_MISMATCH`다.
+- C103에서 생성한 답글을 변환할 때는 같은 고객 리뷰와 해당 생성 ID를 보낸다. 변환으로 발급된 ID는 고객 리뷰 유무와 관계없이 최초 초안과 일치해야 한다. 다른 리뷰나 변경한 초안에 변환 ID를 보내면 409 `GENERATION_INPUT_MISMATCH`다.
 - 타인·미존재 ID는 404, 처리 중은 409 `GENERATION_IN_PROGRESS`, 같은 키에 다른 본문은 409 `COMMON_DUPLICATE_REQUEST`다. 변환 중 중복 탭을 막고 실패 시 초안을 유지한다. 모델 오류나 시간 초과 시 사용량 예약은 취소된다.
