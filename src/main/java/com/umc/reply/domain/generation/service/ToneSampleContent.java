@@ -8,10 +8,22 @@ import java.util.regex.Pattern;
 
 /** 직접 추가한 예시에서 전화번호와 주문번호 등 식별 가능한 표기를 저장 전에 제거한다. */
 final class ToneSampleContent {
+    private static final String PHONE_GROUP = "(?:1[016789]|2|[3-6][1-5]|70|50\\d?)";
+    private static final String PHONE_SEPARATOR = "[\\h\\v]*+[-.]?[\\h\\v]*+";
     private static final Pattern PHONE =
             Pattern.compile(
                     "(?U:(?:연락처|전화번호)\\s*[:：]?\\s*)?"
-                            + "(?:\\+82(?:[-.]|[\\h\\v]++)?|0)(?:1[016789]|2|[3-6][1-5]|70|50\\d?)(?:[-.]|[\\h\\v]++)?\\d{3,4}(?:[-.]|[\\h\\v]++)?\\d{4}");
+                            + "(?:\\(0"
+                            + PHONE_GROUP
+                            + "\\)|(?:\\+82"
+                            + PHONE_SEPARATOR
+                            + "|0)"
+                            + PHONE_GROUP
+                            + ")"
+                            + PHONE_SEPARATOR
+                            + "\\d{3,4}"
+                            + PHONE_SEPARATOR
+                            + "\\d{4}");
     private static final Pattern ADDRESS_LABEL = Pattern.compile("주소[\\h\\v]*[:：][^,\\v]*");
     private static final Pattern IDENTIFIER =
             Pattern.compile(

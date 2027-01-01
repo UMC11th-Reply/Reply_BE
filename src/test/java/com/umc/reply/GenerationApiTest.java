@@ -15,6 +15,7 @@ import com.umc.reply.domain.generation.port.ReplyModel.*;
 import com.umc.reply.domain.generation.service.GenerationService;
 import com.umc.reply.domain.usage.service.query.UsageQueryService;
 import com.umc.reply.global.exception.BusinessException;
+import java.text.Normalizer;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -98,6 +99,41 @@ class GenerationApiTest {
                 .update();
         service.create(member, key, personal);
         verify(model).generate(argThat(i -> i.examples().equals(List.of("찾아주셔서 감사합니다!"))));
+    }
+
+    @Test
+    void masksEntireAcceptedReplyBeforeLimitingExamples() {
+        long store =
+                jdbc.sql("INSERT INTO store(member_id) VALUES (?) RETURNING id")
+                        .param(member)
+                        .query(Long.class)
+                        .single();
+        String prefix = "가".repeat(396) + " ";
+        String reply = prefix + "홍길동님 닉네임: 예시123 주문번호: AB-123 🙂감사합니다!";
+        jdbc.sql("INSERT INTO reply(store_id,request_key,content) VALUES (?,?,?)")
+                .params(store, UUID.randomUUID(), Normalizer.normalize(reply, Normalizer.Form.NFD))
+                .update();
+        jdbc.sql("INSERT INTO tone_profile(member_id,use_accepted_replies) VALUES (?,true)")
+                .param(member)
+                .update();
+
+        service.create(member, key, new Create(REVIEW, 5, Tone.PERSONAL));
+        verify(model).generate(argThat(i -> i.examples().equals(List.of(prefix + "🙂감사"))));
+    }
+
+    @Test
+    void sameMaskedTextIsNotTheSameReview() {
+        String first = REVIEW + "\n주소: 예시로 123 맛있어요";
+        String other = REVIEW + "\n주소: 예시로 123 맛없어요";
+        long id = service.create(member, key, new Create(first, 5, Tone.POLITE)).generationId();
+        assertThatThrownBy(() ->
+                        service.regenerate(
+                                member, id, new Regenerate(other, 1, Tone.SIMPLE, null, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
+        verify(model).generate(argThat(i -> i.review().equals(REVIEW)));
+        assertThat(count()).isEqualTo(29);
     }
 
     @Autowired MockMvc mvc;
@@ -250,7 +286,7 @@ class GenerationApiTest {
                         member,
                         key,
                         new Create(
-                                "닉네임:테스트 010-1234-5678 010\n1234\n5678 example.name+test@example.com "
+                                "닉네임:테스트 010-1234-5678 010\n1234\n5678 연락처: 010 - 1234 - 5678 (010) 1234-5678 example.name+test@example.com "
                                         + REVIEW,
                                 5,
                                 Tone.PERSONAL));

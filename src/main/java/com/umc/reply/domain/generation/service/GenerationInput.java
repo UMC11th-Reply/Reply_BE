@@ -57,6 +57,7 @@ record GenerationInput(
 
     static String mask(String value) {
         if (value == null) return null;
+        value = Normalizer.normalize(value, Normalizer.Form.NFC);
         // 도메인만 링크로 지우면 이메일의 아이디가 남는다. 이메일과 URL을 한 번에 제거한다.
         return ToneSampleContent.redact(LINKS_AND_EMAILS.matcher(value).replaceAll(" "));
     }
@@ -69,10 +70,10 @@ record GenerationInput(
         return text != null;
     }
 
-    // 월별 중복 판정은 회원별로 가린 고객 리뷰를 사용한다. 독립 다듬기는 구분한다.
+    // 월별 중복 판정은 회원별로 정규화한 고객 리뷰를 사용한다. 독립 다듬기는 구분한다.
     String inputHash(long memberId) {
         return review != null
-                ? digest(memberId, "REVIEW", mask(review))
+                ? digest(memberId, "REVIEW", review)
                 : digest(memberId, "POLISH", text);
     }
 

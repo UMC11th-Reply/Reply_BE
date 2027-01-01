@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GenerationContext {
+    private static final int EXAMPLE_LIMIT = 400;
     private final JdbcClient jdbc;
     private final ToneService tones;
     private final Clock clock;
@@ -72,13 +73,14 @@ public class GenerationContext {
             if (profile.useAcceptedReplies()) {
                 jdbc
                         .sql(
-                                "SELECT left(content,400) FROM reply WHERE store_id=? ORDER BY created_at DESC,id DESC LIMIT 5")
+                                "SELECT content FROM reply WHERE store_id=? ORDER BY created_at DESC,id DESC LIMIT 5")
                         .param(store.id())
                         .query(String.class)
                         .list()
                         .stream()
                         .map(GenerationInput::mask)
                         .filter(s -> !s.isBlank())
+                        .map(GenerationContext::limitExample)
                         .forEach(examples::add);
             }
             if (examples.isEmpty()) {
@@ -142,5 +144,11 @@ public class GenerationContext {
                 request.polishing() ? null : store.contact(),
                 related,
                 banned);
+    }
+
+    // 식별자가 잘려서 남지 않도록 전체를 가린 다음 유니코드 문자 단위로 자른다.
+    private static String limitExample(String content) {
+        if (content.codePointCount(0, content.length()) <= EXAMPLE_LIMIT) return content;
+        return content.substring(0, content.offsetByCodePoints(0, EXAMPLE_LIMIT));
     }
 }
