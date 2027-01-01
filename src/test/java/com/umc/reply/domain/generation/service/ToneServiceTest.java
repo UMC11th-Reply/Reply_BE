@@ -21,6 +21,16 @@ class ToneServiceTest {
     private final ToneService service = new ToneService(repository, replies);
 
     @Test
+    void unchangedLegacySampleIsReturnedWithoutRewritingIt() {
+        var saved = new ToneSampleResponse(7, "010 1234 5678");
+        when(repository.samples(1)).thenReturn(List.of(saved));
+
+        assertThat(service.updateSample(1, 7, saved.content())).isSameAs(saved);
+        verify(repository).lockProfile(1);
+        verify(repository, never()).updateSample(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
     void emptyUpdateIsRejectedBeforeReadingSettings() {
         assertThatThrownBy(() -> service.update(1, new UpdateToneRequest(null, null)))
                 .isInstanceOfSatisfying(

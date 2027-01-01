@@ -54,7 +54,6 @@ public class ToneService {
     }
 
     public ToneSampleResponse updateSample(long memberId, long sampleId, String raw) {
-        String content = ToneSampleContent.clean(raw);
         repository.lockProfile(memberId);
         var samples = repository.samples(memberId);
         var current =
@@ -62,6 +61,8 @@ public class ToneService {
                         .filter(sample -> sample.id() == sampleId)
                         .findFirst()
                         .orElseThrow(() -> new BusinessException(ToneErrorCode.SAMPLE_NOT_FOUND));
+        if (current.content().equals(raw)) return current;
+        String content = ToneSampleContent.clean(raw);
         if (current.content().equals(content)) return current;
         checkDuplicate(samples, content);
         return repository.updateSample(memberId, sampleId, content);

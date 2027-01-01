@@ -21,6 +21,7 @@ class ToneSampleContentTest {
             strings = {
                 "   ",
                 "010-0000-0000",
+                "010\n1234\n5678",
                 "닉네임: 예시123",
                 "닉네임:\n예시123",
                 "주문번호\nAB-123",
@@ -69,6 +70,13 @@ class ToneSampleContentTest {
             })
     void removesAddressButKeepsFollowingSentence(String address) {
         assertThat(ToneSampleContent.clean(address + "\n감사합니다!")).isEqualTo("감사합니다!");
+    }
+
+    @Test
+    void removesPhoneAcrossLinesAndKeepsTheCleanedTextStable() {
+        String content = ToneSampleContent.clean("안녕하세요 010\n1234\n5678 감사합니다!");
+        assertThat(content).isEqualTo("안녕하세요 감사합니다!");
+        assertThat(ToneSampleContent.clean(content)).isEqualTo(content);
     }
 
     @Test
