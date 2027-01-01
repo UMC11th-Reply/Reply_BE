@@ -50,6 +50,7 @@ record GenerationInput(
 
     static String mask(String value) {
         if (value == null) return null;
+        value = Normalizer.normalize(value, Normalizer.Form.NFC);
         // 도메인만 링크로 지우면 이메일의 아이디가 남는다. 이메일과 URL을 한 번에 제거한다.
         return ToneSampleContent.redact(LINKS_AND_EMAILS.matcher(value).replaceAll(" "));
     }
@@ -60,7 +61,7 @@ record GenerationInput(
 
     // 같은 회원의 같은 리뷰는 별점과 말투를 바꿔도 동일하게 판정한다.
     String inputHash(long memberId) {
-        return digest(memberId, "REVIEW", mask(review));
+        return digest(memberId, "REVIEW", review);
     }
 
     String requestHash(long memberId) {
