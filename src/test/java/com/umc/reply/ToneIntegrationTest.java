@@ -8,6 +8,7 @@ import com.umc.reply.domain.generation.exception.ToneErrorCode;
 import com.umc.reply.domain.generation.service.ToneService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +24,84 @@ import org.springframework.transaction.annotation.Transactional;
 class ToneIntegrationTest {
     @Autowired private ToneService service;
     @Autowired private JdbcClient jdbc;
+
+    @Test
+    void rejectsDuplicatesAfterCleaningOnlyWithinOneMember() {
+        service.addSample(1, "감사합니다 또 뵐게요!");
+        assertThatThrownBy(() -> service.addSample(1, "예시님  감사합니다\n또 뵐게요!"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode().getCode())
+                                        .isEqualTo("TONE_SAMPLE_DUPLICATE"));
+        assertThat(service.get(1).samples()).hasSize(1);
+        assertThat(service.addSample(2, "감사합니다 또 뵐게요!").content()).isEqualTo("감사합니다 또 뵐게요!");
+    }
+
+    @Test
+    void editingPreservesIdentityOrderAndSelectionAndAllowsUnchangedContent() {
+        var first = service.addSample(1, "감사합니다!");
+        var second = service.addSample(1, "또 만나요!");
+        service.update(1, new UpdateToneRequest(Tone.PERSONAL, false));
+        var edited = service.updateSample(1, first.id(), "예시님  늘  고맙습니다!");
+        assertThat(edited.id()).isEqualTo(first.id());
+        assertThat(edited.content()).isEqualTo("늘 고맙습니다!");
+        assertThat(service.updateSample(1, first.id(), "늘 고맙습니다!")).isEqualTo(edited);
+        assertThat(service.get(1).samples()).containsExactly(second, edited);
+        assertThat(service.get(1).selectedTone()).isEqualTo(Tone.PERSONAL);
+    }
+
+    @Test
+    void invalidOrConflictingEditsLeaveOriginalIntact() {
+        var first = service.addSample(1, "감사합니다!");
+        var second = service.addSample(1, "또 만나요!");
+        assertThatThrownBy(() -> service.updateSample(1, first.id(), "또  만나요!"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_DUPLICATE));
+        for (String invalid : List.of("010-1234-5678", "가".repeat(101))) {
+            assertThatThrownBy(() -> service.updateSample(1, first.id(), invalid))
+                    .isInstanceOfSatisfying(
+                            BusinessException.class,
+                            e ->
+                                    assertThat(e.getErrorCode())
+                                            .isEqualTo(CommonErrorCode.INVALID_INPUT));
+        }
+        assertThatThrownBy(() -> service.updateSample(2, first.id(), "수정 시도"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_NOT_FOUND));
+        assertThatThrownBy(() -> service.updateSample(1, 999, "또 만나요!"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_NOT_FOUND));
+        assertThat(service.get(1).samples()).containsExactly(second, first);
+    }
+
+    @Test
+    void capsDirectSamplesOnlyAndFreesSlotOnDelete() {
+        jdbc.sql("INSERT INTO reply VALUES (8,11,'예시 1')").update();
+        for (int i = 1; i <= 20; i++) service.addSample(1, "예시 " + i);
+        assertThatThrownBy(() -> service.addSample(1, "예시 21"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode().getCode())
+                                        .isEqualTo("TONE_SAMPLE_LIMIT_EXCEEDED"));
+        var samples = service.get(1).samples();
+        assertThat(samples).hasSize(20);
+        assertThat(service.updateSample(1, samples.getLast().id(), "수정한 예시").content())
+                .isEqualTo("수정한 예시");
+        service.deleteSample(1, samples.getFirst().id());
+        service.addSample(1, "예시 21");
+        assertThat(service.get(1).samples()).hasSize(20);
+    }
 
     @Test
     void savesOnlyCleanSamplesNewestFirstAndRestoresDefault() {
