@@ -139,6 +139,8 @@ class AuthApiTest {
             strings = {
                 "{}",
                 "{\"provider\":\"GOOGLE\",\"idToken\":\"valid\",\"nonce\":\"n\"}",
+                "{\"provider\":1,\"idToken\":\"valid\",\"nonce\":\"n\"}",
+                "{\"provider\":\"1\",\"idToken\":\"valid\",\"nonce\":\"n\"}",
                 "{\"provider\":\"KAKAO\",\"idToken\":\" \",\"nonce\":\"n\"}",
                 "{\"provider\":\"KAKAO\",\"idToken\":\"valid\"}",
                 "{\"provider\":\"APPLE\",\"idToken\":\"valid\",\"nonce\":\"n\"}"

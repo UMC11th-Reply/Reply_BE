@@ -7,10 +7,17 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false # DB 오류 로그에 저장하려던 리뷰와 답글이 찍히지 않게 한다
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate # 테이블은 Flyway 마이그레이션으로만 변경한다
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true # 정해진 이름 대신 숫자를 보내면 400으로 응답한다
 
 management:
   endpoints:
