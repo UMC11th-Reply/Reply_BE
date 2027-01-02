@@ -371,4 +371,141 @@ class GenerationApiTest {
             assertThat(output.remainingCount()).isEqualTo(29);
         }
     }
+
+    @Test
+    void ordinaryRepliesSurviveMasking() {
+        for (String phrase : List.of("두 배로 100% 보답하겠습니다!", "가격은 그대로 9,900원입니다", "어머님과 또 오세요")) {
+            when(model.generate(any()))
+                    .thenReturn(
+                            new Result(
+                                    Situation.PRAISE,
+                                    false,
+                                    List.of(),
+                                    List.of(),
+                                    List.of(new Draft(null, phrase, List.of())),
+                                    List.of()));
+            var reply =
+                    service.create(
+                            member,
+                            UUID.randomUUID(),
+                            new Create(REVIEW + phrase, 5, Tone.FRIENDLY));
+            assertThat(reply.candidates().getFirst().content()).isEqualTo(phrase);
+        }
+    }
+
+    @Test
+    void sameConditionsReuseFirstReplyAcrossKeysAndRegeneration() {
+        var first = service.create(member, key, create);
+        assertThat(service.create(member, key, create)).isEqualTo(first);
+        var again = service.create(member, UUID.randomUUID(), create);
+        assertThat(again.candidates()).isEqualTo(first.candidates());
+        assertThat(
+                        service.regenerate(
+                                member,
+                                first.generationId(),
+                                new Regenerate(REVIEW, 5, Tone.FRIENDLY, null, null)))
+                .isEqualTo(first);
+        verify(model, times(1)).generate(any());
+        assertThat(count()).isEqualTo(29);
+        service.create(newMember(), UUID.randomUUID(), create);
+        service.create(member, UUID.randomUUID(), new Create(REVIEW, 4, Tone.FRIENDLY));
+        service.create(member, UUID.randomUUID(), new Create(REVIEW, 5, Tone.POLITE));
+        service.regenerate(
+                member,
+                first.generationId(),
+                new Regenerate(REVIEW, 5, Tone.FRIENDLY, Situation.PRAISE, List.of()));
+        verify(model, times(5)).generate(any());
+        service.create(member, UUID.randomUUID(), new Create("다른 리뷰예요", 5, Tone.FRIENDLY));
+        assertThat(service.create(member, key, create).remainingCount()).isEqualTo(28);
+        verify(model, times(6)).generate(any());
+    }
+
+    @Test
+    void storeAndPersonalContextInvalidateCache() {
+        long store =
+                jdbc.sql("INSERT INTO store(member_id) VALUES (?) RETURNING id")
+                        .param(member)
+                        .query(Long.class)
+                        .single();
+        tones.addSample(member, "첫 번째 예시입니다");
+        var personal = new Create(REVIEW, 5, Tone.PERSONAL);
+        service.create(member, key, personal);
+        service.create(member, key, personal);
+        verify(model, times(1)).generate(any());
+        tones.addSample(member, "두 번째 예시입니다");
+        service.create(member, key, personal);
+        jdbc.sql("UPDATE store SET name='새 가게',category='CAFE' WHERE id=?").param(store).update();
+        service.create(member, key, personal);
+        jdbc.sql(
+                        "INSERT INTO store_notice(store_id,content,insertion,pinned,sort_order) VALUES (?, '금요일 휴무','EVERY_REPLY',true,1)")
+                .param(store)
+                .update();
+        assertThat(service.create(member, key, personal).candidates().getFirst().content())
+                .endsWith("금요일 휴무");
+        jdbc.sql("INSERT INTO store_banned_word(store_id,word) VALUES (?, '고맙습니다')")
+                .param(store)
+                .update();
+        assertThat(
+                        service.create(member, key, personal)
+                                .candidates()
+                                .getFirst()
+                                .warnings()
+                                .getFirst()
+                                .type())
+                .isEqualTo(Risk.BANNED_WORD);
+        verify(model, times(5)).generate(any());
+    }
+
+    @Test
+    void newKeyWhileGeneratingDoesNotStartAnotherCall() {
+        when(model.generate(any()))
+                .thenAnswer(call -> {
+                    assertThatThrownBy(() -> service.create(member, UUID.randomUUID(), create))
+                            .isInstanceOfSatisfying(
+                                    BusinessException.class,
+                                    e ->
+                                            assertThat(e.getErrorCode())
+                                                    .isEqualTo(GenerationErrorCode.IN_PROGRESS));
+                    return praise;
+                });
+        service.create(member, key, create);
+        verify(model, times(1)).generate(any());
+        assertThat(count()).isEqualTo(29);
+    }
+
+    @Test
+    void cacheExpiresAndIsDeletedWithMember() {
+        service.create(member, key, create);
+        assertThat(
+                        jdbc.sql("SELECT result::text FROM generation_cache WHERE member_id=?")
+                                .param(member)
+                                .query(String.class)
+                                .single())
+                .doesNotContain(REVIEW)
+                .contains("고맙습니다!");
+        expireCache();
+        service.create(member, key, create);
+        verify(model, times(2)).generate(any());
+        expireCache();
+        ledger.recover();
+        assertThat(cacheCount()).isZero();
+        service.create(member, key, create);
+        assertThat(cacheCount()).isOne();
+        jdbc.sql("DELETE FROM member WHERE id=?").param(member).update();
+        assertThat(cacheCount()).isZero();
+    }
+
+    private void expireCache() {
+        jdbc.sql(
+                        "UPDATE generation_cache SET expires_at=now()-interval '1 second' WHERE member_id=?")
+                .param(member)
+                .update();
+    }
+
+    private int cacheCount() {
+        return jdbc.sql("SELECT count(*) FROM generation_cache WHERE member_id=?")
+                .param(member)
+                .query(Integer.class)
+                .single();
+    }
 }

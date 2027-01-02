@@ -68,6 +68,10 @@ record GenerationInput(
         return digest(memberId, "REVIEW", review, rating, tone);
     }
 
+    String cacheHash(long memberId, String contextJson) {
+        return digest(inputHash(memberId), contextJson);
+    }
+
     private static String digest(Object... fields) {
         try {
             MessageDigest hash = MessageDigest.getInstance("SHA-256");
