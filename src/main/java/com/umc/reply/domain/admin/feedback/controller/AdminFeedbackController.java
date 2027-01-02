@@ -50,7 +50,7 @@ public class AdminFeedbackController {
     public ResponseEntity<Void> image(@PathVariable long id, @PathVariable short position) {
         String key = feedbacks.findAdminImageKey(id, position);
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(storage.presignDownload(key, Duration.ofMinutes(5)))
+                .location(storage.presignAttachment(key, Duration.ofMinutes(5)))
                 .build();
     }
 

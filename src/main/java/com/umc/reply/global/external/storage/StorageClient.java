@@ -48,7 +48,18 @@ public class StorageClient {
         return new PresignedUpload(presigned.url().toString(), presigned.expiration());
     }
 
-    public URI presignDownload(String key, Duration validity) {
+    /** 이 시간 동안만 파일을 볼 수 있는 주소를 만든다. */
+    public String presignDownload(String key, Duration validity) {
+        return s3Presigner
+                .presignGetObject(presign ->
+                        presign.signatureDuration(validity)
+                                .getObjectRequest(get -> get.bucket(bucket).key(key)))
+                .url()
+                .toString();
+    }
+
+    /** 이 시간 동안만 파일로 내려받을 수 있는 주소를 만든다. */
+    public URI presignAttachment(String key, Duration validity) {
         return URI.create(
                 s3Presigner
                         .presignGetObject(presign ->
