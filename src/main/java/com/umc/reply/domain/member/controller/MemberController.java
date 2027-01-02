@@ -9,6 +9,7 @@ import com.umc.reply.domain.member.dto.response.NotificationSettingsResponse;
 import com.umc.reply.domain.member.dto.response.ProfileImageUploadResponse;
 import com.umc.reply.domain.member.service.command.MemberCommandService;
 import com.umc.reply.domain.member.service.command.ProfileImageCommandService;
+import com.umc.reply.domain.member.service.command.WithdrawService;
 import com.umc.reply.domain.member.service.query.MemberQueryService;
 import com.umc.reply.global.response.ApiResponse;
 import com.umc.reply.global.security.LoginMemberId;
@@ -29,6 +30,7 @@ public class MemberController implements MemberControllerDocs {
 
     private final MemberQueryService memberQueryService;
     private final MemberCommandService memberCommandService;
+    private final WithdrawService withdrawService;
     private final ProfileImageCommandService profileImageCommandService;
 
     @Override
@@ -70,6 +72,13 @@ public class MemberController implements MemberControllerDocs {
     @DeleteMapping("/profile-image")
     public ApiResponse<Void> removeProfileImage(@LoginMemberId long memberId) {
         profileImageCommandService.remove(memberId);
+        return ApiResponse.ok(null);
+    }
+
+    @Override
+    @DeleteMapping
+    public ApiResponse<Void> withdraw(@LoginMemberId long memberId) {
+        withdrawService.withdraw(memberId);
         return ApiResponse.ok(null);
     }
 }

@@ -76,6 +76,13 @@ public class StorageClient {
         s3Client.deleteObject(delete -> delete.bucket(bucket).key(key));
     }
 
+    /** 이 경로로 시작하는 파일을 모두 지운다. 외부 호출이므로 트랜잭션 밖에서 부른다. */
+    public void deleteAll(String prefix) {
+        s3Client.listObjectsV2Paginator(list -> list.bucket(bucket).prefix(prefix))
+                .contents()
+                .forEach(file -> delete(file.key()));
+    }
+
     @PreDestroy
     void close() {
         s3Presigner.close();

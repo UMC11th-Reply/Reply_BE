@@ -1,5 +1,6 @@
 package com.umc.reply.domain.usage.service.command;
 
+import com.umc.reply.domain.usage.entity.MonthlyUsage;
 import com.umc.reply.domain.usage.enums.UsageStatus;
 import com.umc.reply.domain.usage.exception.UsageErrorCode;
 import com.umc.reply.domain.usage.repository.MonthlyUsageRepository;
@@ -80,6 +81,13 @@ public class UsageCommandService {
                 lockThisMonth(memberId)
                         .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
         monthlyUsageRepository.carryOver(usageId, usedCount, adCount);
+    }
+
+    /** 탈퇴 기록에 남길 이번 달 횟수. 탈퇴가 끝날 때까지 바뀌지 않게 잠근다. */
+    public MonthlyUsage lockForWithdrawal(long memberId) {
+        return lockThisMonth(memberId)
+                .flatMap(monthlyUsageRepository::findById)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
     }
 
     private Optional<Long> lockThisMonth(long memberId) {

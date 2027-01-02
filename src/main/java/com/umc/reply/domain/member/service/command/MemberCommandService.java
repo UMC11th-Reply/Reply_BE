@@ -1,8 +1,11 @@
 package com.umc.reply.domain.member.service.command;
 
+import com.umc.reply.domain.auth.entity.SocialAccount;
+import com.umc.reply.domain.auth.service.query.SocialAccountQueryService;
 import com.umc.reply.domain.member.dto.request.NotificationSettingsRequest;
 import com.umc.reply.domain.member.entity.Member;
 import com.umc.reply.domain.member.repository.MemberRepository;
+import com.umc.reply.domain.usage.service.command.UsageCommandService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.time.Clock;
@@ -16,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberCommandService {
 
     private final MemberRepository memberRepository;
+    private final SocialAccountQueryService socialAccountQueryService;
+    private final WithdrawnMemberCommandService withdrawnMemberCommandService;
+    private final UsageCommandService usageCommandService;
     private final Clock clock;
 
     /** 회원과 빈 가게를 만들고 회원 번호를 돌려준다. 가게 API는 가게가 없으면 탈퇴한 회원으로 본다. */
@@ -48,5 +54,20 @@ public class MemberCommandService {
         String oldKey = member.getProfileImageKey();
         member.changeProfileImage(imageKey);
         return oldKey;
+    }
+
+    /** 이번 달 횟수만 기록하고 회원의 데이터를 모두 지운다. 지운 소셜 계정을 돌려준다. */
+    public SocialAccount withdraw(long memberId) {
+        SocialAccount account =
+                socialAccountQueryService
+                        .findWithLock(memberId)
+                        .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        memberRepository.findWithLockById(memberId);
+        withdrawnMemberCommandService.record(
+                account.getProvider(),
+                account.getProviderUserId(),
+                usageCommandService.lockForWithdrawal(memberId));
+        memberRepository.deleteWithData(memberId);
+        return account;
     }
 }

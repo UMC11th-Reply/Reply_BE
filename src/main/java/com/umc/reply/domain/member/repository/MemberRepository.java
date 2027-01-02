@@ -19,6 +19,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Member> findWithLockById(long id);
 
+    /** 회원과 연결된 데이터는 DB의 ON DELETE CASCADE가 함께 지운다. */
+    @Modifying
+    @Query("DELETE FROM Member m WHERE m.id = :memberId")
+    void deleteWithData(long memberId);
+
     /** null인 값은 그대로 둔다. 없는 회원이면 0이다. */
     @Modifying(clearAutomatically = true)
     @Query(

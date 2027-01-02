@@ -47,4 +47,14 @@ public interface MemberControllerDocs {
 
     @Operation(summary = "[G101] 프로필 사진 삭제", description = "사진이 없어도 성공합니다.")
     ApiResponse<Void> removeProfileImage(long memberId);
+
+    @Operation(
+            summary = "[G103] 회원 탈퇴",
+            description =
+                    """
+                    회원의 데이터와 사진을 모두 지우며 되돌릴 수 없습니다.
+                    같은 달에 다시 가입하면 이번 달에 쓴 횟수와 광고로 받은 횟수를 이어받습니다.
+                    개발 서버에서 여러 명이 함께 쓰는 1번 회원으로는 부르지 마세요.
+                    """)
+    ApiResponse<Void> withdraw(long memberId);
 }
