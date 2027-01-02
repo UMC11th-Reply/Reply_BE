@@ -11,4 +11,17 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Modifying
     @Query(value = "INSERT INTO store (member_id) VALUES (:memberId)", nativeQuery = true)
     void insertEmptyStore(long memberId);
+
+    /** null인 값은 그대로 둔다. 없는 회원이면 0이다. */
+    @Modifying(clearAutomatically = true)
+    @Query(
+            """
+            UPDATE Member m SET
+              m.allAlert = coalesce(:all, m.allAlert),
+              m.creditAlert = coalesce(:credit, m.creditAlert),
+              m.serviceAlert = coalesce(:service, m.serviceAlert),
+              m.reportAlert = coalesce(:report, m.reportAlert)
+            WHERE m.id = :memberId
+            """)
+    int updateSettings(long memberId, Boolean all, Boolean credit, Boolean service, Boolean report);
 }

@@ -3,6 +3,7 @@ package com.umc.reply.domain.member.service.query;
 import com.umc.reply.domain.auth.enums.SocialProvider;
 import com.umc.reply.domain.auth.service.query.SocialAccountQueryService;
 import com.umc.reply.domain.member.dto.response.MyInfoResponse;
+import com.umc.reply.domain.member.dto.response.NotificationSettingsResponse;
 import com.umc.reply.domain.member.entity.Member;
 import com.umc.reply.domain.member.repository.MemberRepository;
 import com.umc.reply.global.exception.BusinessException;
@@ -23,8 +24,7 @@ public class MemberQueryService {
     private final Clock clock;
 
     public MyInfoResponse getMyInfo(long memberId) {
-        Member member =
-                memberRepository.findById(memberId).orElseThrow(MemberQueryService::withdrawn);
+        Member member = find(memberId);
         SocialProvider provider =
                 socialAccountQueryService
                         .findProvider(memberId)
@@ -34,6 +34,14 @@ public class MemberQueryService {
                 provider,
                 termsQueryService.hasAgreedToRequired(memberId),
                 member.getCreatedAt().atZone(clock.getZone()).toOffsetDateTime());
+    }
+
+    public NotificationSettingsResponse getSettings(long memberId) {
+        return NotificationSettingsResponse.from(find(memberId));
+    }
+
+    private Member find(long memberId) {
+        return memberRepository.findById(memberId).orElseThrow(MemberQueryService::withdrawn);
     }
 
     /** 토큰은 맞는데 회원이 없으면 탈퇴한 회원의 토큰이다. */
