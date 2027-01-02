@@ -132,6 +132,17 @@ class TermsApiTest {
     }
 
     @Test
+    @DisplayName("시행 중인 필수 약관이 없으면 로그인 응답과 같이 false를 준다")
+    void noRequired() throws Exception {
+        jdbc.sql("DELETE FROM terms WHERE required").update();
+
+        agree(body(marketing, true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.requiredTermsAgreed").value(false));
+        assertThat(agreed(marketing)).containsExactly(true);
+    }
+
+    @Test
     @DisplayName("지난 버전, 시행 전, 없는 약관이면 404이고 아무것도 저장하지 않는다")
     void notActive() throws Exception {
         for (long termsId : List.of(oldService, nextPrivacy, 0L)) {

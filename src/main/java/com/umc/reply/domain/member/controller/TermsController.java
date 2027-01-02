@@ -34,7 +34,7 @@ public class TermsController implements TermsControllerDocs {
     public ApiResponse<TermsAgreementResponse> agree(
             @LoginMemberId long memberId, @RequestBody TermsAgreementRequest request) {
         termsCommandService.agree(memberId, request.agreements());
-        // 필수 약관에 모두 동의하지 않으면 저장하지 않으므로 성공하면 항상 true다.
-        return ApiResponse.ok(new TermsAgreementResponse(true));
+        return ApiResponse.ok(
+                new TermsAgreementResponse(termsQueryService.hasAgreedToRequired(memberId)));
     }
 }
