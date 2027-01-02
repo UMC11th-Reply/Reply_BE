@@ -2,6 +2,8 @@ package com.umc.reply.domain.usage.service.command;
 
 import com.umc.reply.domain.usage.entity.MonthlyUsage;
 import com.umc.reply.domain.usage.enums.UsageStatus;
+import com.umc.reply.domain.usage.event.AdRewardedEvent;
+import com.umc.reply.domain.usage.event.UsageConfirmedEvent;
 import com.umc.reply.domain.usage.exception.UsageErrorCode;
 import com.umc.reply.domain.usage.repository.MonthlyUsageRepository;
 import com.umc.reply.domain.usage.repository.UsageHistoryRepository;
@@ -12,6 +14,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,7 @@ public class UsageCommandService {
 
     private final MonthlyUsageRepository monthlyUsageRepository;
     private final UsageHistoryRepository usageHistoryRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /** 1회를 잡는다. 이번 달에 이미 차감한 리뷰면 잡지 않는다. 생성 요청이 먼저 저장돼 있어야 한다. */
@@ -53,6 +57,7 @@ public class UsageCommandService {
                         giveBack(usageId, generationId);
                     } else if (finish(usageId, generationId, UsageStatus.CONFIRMED)) {
                         usageHistoryRepository.increaseDailyReplyCount(LocalDate.now(clock));
+                        publishConfirmed(usageId, generationId);
                     }
                 });
     }
@@ -65,13 +70,20 @@ public class UsageCommandService {
     /** 광고 보상 5회를 더한다. 이미 준 거래 번호이거나 없는 회원이면 더하지 않고 false를 돌려준다. */
     public boolean rewardAd(long memberId, String transactionId) {
         Optional<Long> usageId = lockThisMonth(memberId);
-        if (usageId.isEmpty()
-                || monthlyUsageRepository.insertAdReward(
-                                usageId.get(), transactionId, AD_REWARD_AMOUNT, clock.instant())
-                        == 0) {
+        if (usageId.isEmpty()) {
             return false;
         }
-        monthlyUsageRepository.addAdCount(usageId.get(), AD_REWARD_AMOUNT);
+        long id = usageId.get();
+        Optional<Long> adRewardId =
+                monthlyUsageRepository.insertAdReward(
+                        id, transactionId, AD_REWARD_AMOUNT, clock.instant());
+        if (adRewardId.isEmpty()) {
+            return false;
+        }
+        monthlyUsageRepository.addAdCount(id, AD_REWARD_AMOUNT);
+        eventPublisher.publishEvent(
+                new AdRewardedEvent(
+                        memberId, adRewardId.get(), monthlyUsageRepository.getRemainingCount(id)));
         return true;
     }
 
@@ -105,6 +117,19 @@ public class UsageCommandService {
         return usageHistoryRepository
                 .findMonthlyUsageId(generationId)
                 .flatMap(monthlyUsageRepository::lockById);
+    }
+
+    /** 지난달에 잡은 횟수를 이번 달에 확정하면 남은 횟수를 알릴 필요가 없다. */
+    private void publishConfirmed(long usageId, long generationId) {
+        monthlyUsageRepository
+                .findMemberId(usageId, YearMonth.now(clock).toString())
+                .ifPresent(memberId ->
+                        eventPublisher.publishEvent(
+                                new UsageConfirmedEvent(
+                                        memberId,
+                                        generationId,
+                                        monthlyUsageRepository.getRemainingCountAfterConfirmed(
+                                                usageId))));
     }
 
     private void giveBack(long usageId, long generationId) {
