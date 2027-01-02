@@ -1,5 +1,6 @@
 package com.umc.reply;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -7,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.umc.reply.domain.notification.port.PushSetting;
+import com.umc.reply.domain.notification.port.PushSettingReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +36,7 @@ class MemberApiTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
+    @Autowired private PushSettingReader pushSettingReader;
 
     private long memberId;
 
@@ -115,6 +119,10 @@ class MemberApiTest {
         expectSettings(
                 mockMvc.perform(get(SETTINGS).with(login(memberId))), true, false, true, true);
         expectSettings(mockMvc.perform(get(SETTINGS).with(login(other))), true, true, false, true);
+
+        // 푸시를 보낼 때도 저장한 설정을 따른다.
+        assertThat(pushSettingReader.read(memberId))
+                .isEqualTo(new PushSetting(true, false, true, true));
     }
 
     @ParameterizedTest
