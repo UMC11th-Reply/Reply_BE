@@ -178,9 +178,13 @@ class MemberApiTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_IMAGE_INVALID"));
         }
-        image(post(IMAGE + "/upload-url"), "{\"contentType\":\"image/png\",\"sizeBytes\":0}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+        for (String size : List.of("0", "12.5")) {
+            image(
+                            post(IMAGE + "/upload-url"),
+                            "{\"contentType\":\"image/png\",\"sizeBytes\":" + size + "}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+        }
     }
 
     @Test
