@@ -47,6 +47,9 @@ public class Store {
 
     private boolean noticeEnabled;
 
+    /** 공지를 추가, 수정, 삭제하거나 순서를 바꾼 시각. 등록한 적이 없으면 null이다. */
+    private Instant noticeUpdatedAt;
+
     private Instant updatedAt;
 
     @ElementCollection
@@ -99,5 +102,9 @@ public class Store {
 
     public void markUpdated(Instant now) {
         this.updatedAt = now;
+    }
+
+    public void markNoticeUpdated(Instant now) {
+        this.noticeUpdatedAt = now;
     }
 }

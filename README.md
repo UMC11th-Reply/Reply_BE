@@ -54,6 +54,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 | `ADMIN_INITIAL_LOGIN_ID` | 초기 관리자 아이디. 관리자 계정이 없는 DB에서만 사용합니다 |
 | `ADMIN_INITIAL_PASSWORD` | 초기 관리자 임시 비밀번호. 초기 계정을 만들 때 두 값을 함께 설정합니다 |
+| `ADMOB_AD_UNIT_IDS` | 보상형 광고 단위 번호(`ca-app-pub-…/` 뒤의 숫자). 쉼표로 여러 개. 비어 있으면 광고 보상을 주지 않습니다 |
 | `KAKAO_CLIENT_ID` | 카카오 네이티브 앱 키. 비어 있으면 카카오 로그인은 503으로 응답합니다 |
 | `APPLE_CLIENT_ID` | iOS 앱의 번들 ID. 비어 있으면 Apple 로그인은 503으로 응답합니다 |
 
