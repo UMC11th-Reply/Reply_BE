@@ -14,11 +14,47 @@ import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ToneServiceTest {
     private final ToneRepository repository = mock(ToneRepository.class);
     private final AcceptedReplyQueryService replies = mock(AcceptedReplyQueryService.class);
     private final ToneService service = new ToneService(repository, replies);
+
+    @Test
+    void unchangedLegacySampleIsReturnedWithoutRewritingIt() {
+        var saved = new ToneSampleResponse(7, "010 1234 5678");
+        when(repository.samples(1)).thenReturn(List.of(saved));
+
+        assertThat(service.updateSample(1, 7, saved.content())).isSameAs(saved);
+        verify(repository).lockProfile(1);
+        verify(repository, never()).updateSample(anyLong(), anyLong(), anyString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"안녕하세요 010\n1234\n5678 감사합니다!", "안녕하세요 닉네임:\u00a0예시123 감사합니다!"})
+    void comparesCleanedLegacySamplesOnInsertAndUpdate(String raw) {
+        var legacy = new ToneSampleResponse(7, "안녕하세요 010 1234 5678 감사합니다!");
+        var other = new ToneSampleResponse(8, "반갑습니다");
+        when(repository.samples(1))
+                .thenReturn(List.of(new ToneSampleResponse(6, "010 0000 0000"), legacy, other));
+        assertThatThrownBy(() -> service.addSample(1, raw))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_DUPLICATE));
+        assertThatThrownBy(() -> service.updateSample(1, 8, raw))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(ToneErrorCode.SAMPLE_DUPLICATE));
+        var cleaned = new ToneSampleResponse(7, "안녕하세요 감사합니다!");
+        when(repository.updateSample(1, 7, cleaned.content())).thenReturn(cleaned);
+        assertThat(service.updateSample(1, 7, raw)).isEqualTo(cleaned);
+    }
 
     @Test
     void emptyUpdateIsRejectedBeforeReadingSettings() {
