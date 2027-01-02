@@ -46,6 +46,11 @@ public class MemberQueryService {
         return NotificationSettingsResponse.from(find(memberId));
     }
 
+    /** 회원을 읽지 않는 기능이 탈퇴한 회원의 토큰을 거를 때 부른다. */
+    public void validateExists(long memberId) {
+        find(memberId);
+    }
+
     private String imageUrl(String imageKey) {
         return imageKey == null ? null : storageClient.presignDownload(imageKey, IMAGE_VALIDITY);
     }

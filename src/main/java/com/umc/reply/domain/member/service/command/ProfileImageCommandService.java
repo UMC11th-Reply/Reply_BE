@@ -4,6 +4,7 @@ import com.umc.reply.domain.feedback.enums.FeedbackImageType;
 import com.umc.reply.domain.member.dto.request.ProfileImageUploadRequest;
 import com.umc.reply.domain.member.dto.response.ProfileImageUploadResponse;
 import com.umc.reply.domain.member.exception.MemberErrorCode;
+import com.umc.reply.domain.member.service.query.MemberQueryService;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.external.storage.StorageClient;
 import java.time.Clock;
@@ -24,12 +25,14 @@ public class ProfileImageCommandService {
     private static final Duration UPLOAD_VALIDITY = Duration.ofMinutes(10);
 
     private final MemberCommandService memberCommandService;
+    private final MemberQueryService memberQueryService;
     private final StorageClient storageClient;
     private final Clock clock;
 
     /** 사진 한 장을 올릴 주소를 만든다. 부를 때마다 새 키를 만든다. */
     public ProfileImageUploadResponse issueUploadUrl(
             long memberId, ProfileImageUploadRequest request) {
+        memberQueryService.validateExists(memberId);
         FeedbackImageType type =
                 FeedbackImageType.find(request.contentType())
                         .filter(found -> request.sizeBytes() <= MAX_SIZE_BYTES)

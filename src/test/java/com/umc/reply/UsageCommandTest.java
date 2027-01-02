@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -313,7 +314,7 @@ class UsageCommandTest {
     @DisplayName("다시 가입한 회원은 전에 쓴 횟수와 광고로 받은 횟수를 이어받는다")
     void carryOver() {
         // when
-        usageCommandService.carryOver(memberId, 33, 5);
+        usageCommandService.carryOver(memberId, YearMonth.of(2026, 12), 33, 5);
 
         // then
         assertThat(usage().remainingCount()).isEqualTo(2);

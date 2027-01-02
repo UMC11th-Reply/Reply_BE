@@ -76,9 +76,9 @@ public class UsageCommandService {
     }
 
     /** 탈퇴한 달에 다시 가입한 회원이 전에 쓴 횟수와 광고로 받은 횟수를 이어받는다. 가입할 때 한 번 부른다. */
-    public void carryOver(long memberId, int usedCount, int adCount) {
+    public void carryOver(long memberId, YearMonth month, int usedCount, int adCount) {
         long usageId =
-                lockThisMonth(memberId)
+                lockMonth(memberId, month)
                         .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
         monthlyUsageRepository.carryOver(usageId, usedCount, adCount);
     }
@@ -91,7 +91,11 @@ public class UsageCommandService {
     }
 
     private Optional<Long> lockThisMonth(long memberId) {
-        String yearMonth = YearMonth.now(clock).toString();
+        return lockMonth(memberId, YearMonth.now(clock));
+    }
+
+    private Optional<Long> lockMonth(long memberId, YearMonth month) {
+        String yearMonth = month.toString();
         monthlyUsageRepository.insertIfAbsent(memberId, yearMonth);
         return monthlyUsageRepository.lockByMember(memberId, yearMonth);
     }

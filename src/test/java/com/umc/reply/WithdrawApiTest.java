@@ -1,23 +1,32 @@
 package com.umc.reply;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.umc.reply.domain.auth.enums.SocialProvider;
+import com.umc.reply.domain.auth.exception.AuthErrorCode;
 import com.umc.reply.domain.auth.service.command.SignUpCommandService;
+import com.umc.reply.domain.auth.service.command.TokenCommandService;
 import com.umc.reply.domain.member.service.command.WithdrawnMemberCommandService;
+import com.umc.reply.domain.usage.entity.MonthlyUsage;
 import com.umc.reply.global.external.social.KakaoUnlinkClient;
 import com.umc.reply.global.external.storage.StorageClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -33,11 +42,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -51,6 +62,8 @@ class WithdrawApiTest {
     @Autowired private JdbcClient jdbc;
     @Autowired private SignUpCommandService signUpCommandService;
     @Autowired private WithdrawnMemberCommandService withdrawnMemberCommandService;
+    @Autowired private TokenCommandService tokenCommandService;
+    @Autowired private TransactionTemplate transactionTemplate;
     @MockitoBean private StorageClient storageClient;
     @MockitoBean private KakaoUnlinkClient kakaoUnlinkClient;
     @MockitoBean private Clock clock;
@@ -95,6 +108,64 @@ class WithdrawApiTest {
                 .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
         mockMvc.perform(get(ME).with(login(memberId))).andExpect(status().isUnauthorized());
         mockMvc.perform(delete(ME)).andExpect(status().isUnauthorized());
+        for (String path :
+                List.of(
+                        ME + "/profile-image/upload-url",
+                        "/api/v1/feedbacks/images/presigned-url")) {
+            mockMvc.perform(
+                            post(path)
+                                    .with(login(memberId))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"contentType\":\"image/png\",\"sizeBytes\":1000}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
+        }
+        verify(storageClient, never()).presignUpload(any(), any(), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("탈퇴와 토큰 재발급이 겹쳐도 서로 기다리다 실패하지 않는다")
+    void withdrawWhileReissuing() throws Exception {
+        String refreshToken =
+                signUpCommandService.loginOrSignUp(SocialProvider.KAKAO, USER).refreshToken();
+        long memberId = memberIdOf(SocialProvider.KAKAO, USER);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<?> reissue =
+                    transactionTemplate.execute(status -> {
+                        jdbc.sql("SELECT id FROM member WHERE id = ? FOR UPDATE")
+                                .param(memberId)
+                                .query(Long.class)
+                                .single();
+                        Future<?> started =
+                                executor.submit(() -> tokenCommandService.reissue(refreshToken));
+                        await().atMost(Duration.ofSeconds(5))
+                                .until(() ->
+                                        count(
+                                                        "pg_stat_activity WHERE datname = current_database()"
+                                                                + " AND wait_event_type = 'Lock'")
+                                                == 1);
+                        jdbc.sql("DELETE FROM member WHERE id = ?").param(memberId).update();
+                        return started;
+                    });
+
+            assertThatThrownBy(reissue::get)
+                    .cause()
+                    .hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.REFRESH_TOKEN_INVALID);
+        }
+        assertThat(count("member WHERE id = " + memberId)).isZero();
+    }
+
+    @Test
+    @DisplayName("탈퇴하는 사이에 달이 바뀌면 지난달 횟수를 남기지 않는다")
+    void monthChangesWhileWithdrawing() {
+        MonthlyUsage december = mock(MonthlyUsage.class);
+        given(december.getYearMonth()).willReturn("2026-12");
+        now("2026-12-31T15:00:00Z");
+
+        withdrawnMemberCommandService.record(SocialProvider.KAKAO, USER, december);
+
+        assertThat(count("withdrawn_member")).isZero();
     }
 
     @Test
@@ -194,6 +265,10 @@ class WithdrawApiTest {
 
     private long signUp(SocialProvider provider, String providerUserId) {
         signUpCommandService.loginOrSignUp(provider, providerUserId);
+        return memberIdOf(provider, providerUserId);
+    }
+
+    private long memberIdOf(SocialProvider provider, String providerUserId) {
         return jdbc.sql(
                         "SELECT member_id FROM social_account WHERE provider = ? AND provider_user_id = ?")
                 .params(provider.name(), providerUserId)
