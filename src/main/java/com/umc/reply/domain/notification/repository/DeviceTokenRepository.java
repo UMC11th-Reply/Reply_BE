@@ -2,6 +2,8 @@ package com.umc.reply.domain.notification.repository;
 
 import com.umc.reply.domain.notification.entity.DeviceToken;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -25,4 +27,14 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
     @Modifying
     @Query("delete from DeviceToken d where d.memberId = :memberId and d.token = :token")
     void deleteByMemberIdAndToken(long memberId, String token);
+
+    @Modifying
+    @Query("delete from DeviceToken d where d.memberId = :memberId")
+    void deleteAllByMemberId(long memberId);
+
+    @Modifying
+    @Query("delete from DeviceToken d where d.token in :tokens")
+    void deleteAllByTokenIn(Collection<String> tokens);
+
+    List<DeviceToken> findAllByMemberIdIn(Collection<Long> memberIds);
 }

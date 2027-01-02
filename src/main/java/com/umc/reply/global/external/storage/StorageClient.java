@@ -47,6 +47,16 @@ public class StorageClient {
         return new PresignedUpload(presigned.url().toString(), presigned.expiration());
     }
 
+    /** 이 시간 동안만 파일을 볼 수 있는 주소를 만든다. */
+    public String presignDownload(String key, Duration validity) {
+        return s3Presigner
+                .presignGetObject(presign ->
+                        presign.signatureDuration(validity)
+                                .getObjectRequest(get -> get.bucket(bucket).key(key)))
+                .url()
+                .toString();
+    }
+
     /** 업로드가 끝난 파일인지 확인한다. 외부 호출이므로 트랜잭션 밖에서 부른다. */
     public boolean exists(String key) {
         try {
@@ -59,16 +69,6 @@ public class StorageClient {
             // ListBucket 권한이 없으면 없는 파일에도 403이 온다. 설정 오류이므로 숨기지 않는다.
             throw e;
         }
-    }
-
-    /** 비공개 파일을 정해진 시간 동안 볼 수 있는 주소를 만든다. */
-    public String presignDownload(String key, Duration validity) {
-        return s3Presigner
-                .presignGetObject(presign ->
-                        presign.signatureDuration(validity)
-                                .getObjectRequest(get -> get.bucket(bucket).key(key)))
-                .url()
-                .toString();
     }
 
     /** 없는 파일이어도 성공한다. 외부 호출이므로 트랜잭션 밖에서 부른다. */

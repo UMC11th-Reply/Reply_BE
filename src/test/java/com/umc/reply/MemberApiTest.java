@@ -1,5 +1,6 @@
 package com.umc.reply;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
@@ -19,6 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.umc.reply.domain.notification.port.PushSetting;
+import com.umc.reply.domain.notification.port.PushSettingReader;
 import com.umc.reply.global.external.storage.PresignedUpload;
 import com.umc.reply.global.external.storage.StorageClient;
 import java.time.Instant;
@@ -55,6 +58,7 @@ class MemberApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
     @MockitoBean private StorageClient storageClient;
+    @Autowired private PushSettingReader pushSettingReader;
 
     private long memberId;
 
@@ -137,6 +141,10 @@ class MemberApiTest {
         expectSettings(
                 mockMvc.perform(get(SETTINGS).with(login(memberId))), true, false, true, true);
         expectSettings(mockMvc.perform(get(SETTINGS).with(login(other))), true, true, false, true);
+
+        // 푸시를 보낼 때도 저장한 설정을 따른다.
+        assertThat(pushSettingReader.read(memberId))
+                .isEqualTo(new PushSetting(true, false, true, true));
     }
 
     @ParameterizedTest
@@ -170,9 +178,13 @@ class MemberApiTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_IMAGE_INVALID"));
         }
-        image(post(IMAGE + "/upload-url"), "{\"contentType\":\"image/png\",\"sizeBytes\":0}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+        for (String size : List.of("0", "12.5")) {
+            image(
+                            post(IMAGE + "/upload-url"),
+                            "{\"contentType\":\"image/png\",\"sizeBytes\":" + size + "}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+        }
     }
 
     @Test
