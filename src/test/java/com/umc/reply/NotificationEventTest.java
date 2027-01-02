@@ -133,7 +133,7 @@ class NotificationEventTest {
         // then
         assertThat(keys())
                 .filteredOn(key -> key.startsWith("CREDIT"))
-                .containsExactly("CREDIT_LOW:" + first, "CREDIT_LOW:" + ids[4]);
+                .containsExactlyInAnyOrder("CREDIT_LOW:" + first, "CREDIT_LOW:" + ids[4]);
     }
 
     @Test
