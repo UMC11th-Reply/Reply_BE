@@ -6,6 +6,7 @@ import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,5 +37,15 @@ public class DeviceTokenCommandService {
      */
     public void delete(long memberId, String token) {
         deviceTokenRepository.deleteByMemberIdAndToken(memberId, token);
+    }
+
+    /** 로그인이 만료돼 남은 로그인이 하나도 없는 회원의 기기를 모두 지운다. 부르는 쪽의 트랜잭션에 참여한다. */
+    public void deleteAll(long memberId) {
+        deviceTokenRepository.deleteAllByMemberId(memberId);
+    }
+
+    /** 앱을 지우는 등으로 더는 푸시를 받을 수 없는 기기를 지운다. */
+    public void deleteUnregistered(Collection<String> tokens) {
+        deviceTokenRepository.deleteAllByTokenIn(tokens);
     }
 }

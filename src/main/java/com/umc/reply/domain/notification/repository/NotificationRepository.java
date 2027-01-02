@@ -18,8 +18,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             value =
                     """
                     INSERT INTO notification
-                        (member_id, type, dedup_key, title, description, target, occurred_at)
-                    SELECT id, :type, :dedupKey, :title, :description, CAST(:target AS jsonb), :now
+                        (member_id, type, dedup_key, title, description, target, occurred_at,
+                         push_at)
+                    SELECT id, :type, :dedupKey, :title, :description, CAST(:target AS jsonb), :now,
+                           :pushAt
                     FROM member WHERE id = :memberId
                     ON CONFLICT (member_id, dedup_key) DO NOTHING
                     """,
@@ -31,7 +33,29 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             String title,
             String description,
             String target,
-            Instant now);
+            Instant now,
+            Instant pushAt);
+
+    /**
+     * 푸시를 보낼 시각이 된 알림을 가져오면서 보낸 것으로 표시한다. 서버가 여러 대여도 한 알림은 한 서버만 가져간다.
+     *
+     * <p>이미 읽었거나 지운 알림은 보내지 않는다.
+     */
+    @Query(
+            value =
+                    """
+                    WITH due AS (
+                        SELECT id FROM notification
+                        WHERE push_at > :from AND push_at <= :now
+                          AND read_at IS NULL AND deleted_at IS NULL
+                        ORDER BY push_at LIMIT :limit
+                        FOR UPDATE SKIP LOCKED
+                    )
+                    UPDATE notification n SET push_at = NULL FROM due WHERE n.id = due.id
+                    RETURNING n.*
+                    """,
+            nativeQuery = true)
+    List<Notification> takeDuePushes(Instant from, Instant now, int limit);
 
     @Query(
             """
