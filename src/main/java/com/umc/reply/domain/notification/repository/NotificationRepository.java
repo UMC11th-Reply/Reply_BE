@@ -33,6 +33,16 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             String target,
             Instant now);
 
+    @Modifying
+    @Query(
+            value =
+                    """
+                    INSERT INTO notification (member_id, type, dedup_key, title, description, occurred_at)
+                    SELECT id, 'SERVICE_NOTICE', :dedupKey, :title, :description, :now FROM member
+                    """,
+            nativeQuery = true)
+    int insertServiceNotice(String dedupKey, String title, String description, Instant now);
+
     @Query(
             """
             select n from Notification n

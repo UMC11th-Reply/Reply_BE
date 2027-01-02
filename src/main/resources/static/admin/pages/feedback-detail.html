@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>문의 상세 · Reply 관리자</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script type="module" src="/admin/assets/admin.js"></script>
+</head>
+<body class="app" data-page="detail">
+  <header class="sidebar">
+    <a class="brand" href="/admin/">Reply <span>관리자</span></a>
+    <nav aria-label="관리 메뉴">
+      <a href="/admin/pages/feedbacks.html" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg>문의 관리</a>
+      <a href="/admin/pages/service-notice.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>서비스 공지</a>
+    </nav>
+    <button class="quiet" id="logout">로그아웃</button>
+  </header>
+  <main>
+    <div class="heading"><a class="back" href="/admin/pages/feedbacks.html">← 문의 목록</a></div>
+    <p id="message" role="status">문의를 불러오는 중입니다.</p>
+    <article id="detail" hidden>
+      <span id="status"></span>
+      <h1 id="title"></h1>
+      <dl id="metadata"></dl>
+      <p class="body-text" id="content"></p>
+      <ul id="attachments" class="attachments"></ul>
+      <section class="answer" id="answer-panel" hidden>
+        <h2>답변</h2>
+        <p class="body-text" id="saved-answer"></p>
+        <form method="post">
+          <textarea id="answer" name="answer" rows="4" maxlength="2000" aria-label="답변 내용" aria-describedby="answer-hint" placeholder="답변을 입력해 주세요" required></textarea>
+          <p class="hint" id="answer-hint">등록하면 작성자에게 알림이 가고, 이후에는 고칠 수 없습니다. <span data-count="answer"></span></p>
+          <button>답변 등록</button>
+        </form>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

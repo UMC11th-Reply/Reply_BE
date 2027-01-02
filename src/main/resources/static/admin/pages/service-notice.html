@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>서비스 공지 · Reply 관리자</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script type="module" src="/admin/assets/admin.js"></script>
+</head>
+<body class="app" data-page="notice">
+  <header class="sidebar">
+    <a class="brand" href="/admin/">Reply <span>관리자</span></a>
+    <nav aria-label="관리 메뉴">
+      <a href="/admin/pages/feedbacks.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg>문의 관리</a>
+      <a href="/admin/pages/service-notice.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>서비스 공지</a>
+    </nav>
+    <button class="quiet" id="logout">로그아웃</button>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>서비스 공지</h1>
+      <button id="open-notice">공지 등록</button>
+    </div>
+    <p id="message" role="status"></p>
+    <p class="empty muted" id="notices-empty">보낸 공지를 불러오는 중입니다.</p>
+    <table id="notice-table" aria-label="보낸 공지" hidden>
+      <thead><tr><th>ID</th><th>제목</th><th>내용</th><th>받은 회원</th><th>등록일</th></tr></thead>
+      <tbody id="notices"></tbody>
+    </table>
+  </main>
+  <dialog id="notice-dialog" aria-labelledby="notice-heading">
+    <h2 id="notice-heading">공지 등록</h2>
+    <form method="post">
+      <label for="title">제목</label>
+      <input id="title" name="title" maxlength="100" aria-describedby="title-hint" required>
+      <p class="hint" id="title-hint"><span data-count="title"></span></p>
+      <label for="description">공지 내용</label>
+      <textarea id="description" name="description" rows="6" maxlength="255" aria-describedby="description-hint" required></textarea>
+      <p class="hint" id="description-hint">지금 가입한 모든 회원의 앱 알림 목록에 표시됩니다. <span data-count="description"></span></p>
+      <p role="status"></p>
+      <div class="actions">
+        <button>등록</button>
+        <button type="button" class="secondary" id="close-notice">취소</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="notice-view" aria-labelledby="view-title">
+    <h2 id="view-title"></h2>
+    <p class="hint" id="view-info"></p>
+    <p class="body-text" id="view-description"></p>
+    <button class="secondary" id="close-view">닫기</button>
+  </dialog>
+</body>
+</html>

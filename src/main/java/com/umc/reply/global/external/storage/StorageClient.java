@@ -1,6 +1,7 @@
 package com.umc.reply.global.external.storage;
 
 import jakarta.annotation.PreDestroy;
+import java.net.URI;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -45,6 +46,21 @@ public class StorageClient {
                                                 .contentType(contentType)
                                                 .contentLength(sizeBytes)));
         return new PresignedUpload(presigned.url().toString(), presigned.expiration());
+    }
+
+    public URI presignDownload(String key, Duration validity) {
+        return URI.create(
+                s3Presigner
+                        .presignGetObject(presign ->
+                                presign.signatureDuration(validity)
+                                        .getObjectRequest(get ->
+                                                get.bucket(bucket)
+                                                        .key(key)
+                                                        .responseContentType(
+                                                                "application/octet-stream")
+                                                        .responseContentDisposition("attachment")))
+                        .url()
+                        .toString());
     }
 
     /** 업로드가 끝난 파일인지 확인한다. 외부 호출이므로 트랜잭션 밖에서 부른다. */

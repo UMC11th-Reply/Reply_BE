@@ -11,6 +11,7 @@ import com.umc.reply.global.exception.BusinessException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,11 @@ public class NotificationCommandService {
                 description,
                 target == null ? null : jsonMapper.writeValueAsString(target),
                 now());
+    }
+
+    public int publishServiceNotice(String title, String description) {
+        return notificationRepository.insertServiceNotice(
+                "SERVICE_NOTICE:" + UUID.randomUUID(), title, description, now());
     }
 
     /** 여러 번 읽어도 처음 읽은 시각을 돌려준다. */
