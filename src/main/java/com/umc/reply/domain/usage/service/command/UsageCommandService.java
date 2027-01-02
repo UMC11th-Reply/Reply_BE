@@ -1,5 +1,6 @@
 package com.umc.reply.domain.usage.service.command;
 
+import com.umc.reply.domain.usage.entity.MonthlyUsage;
 import com.umc.reply.domain.usage.enums.UsageStatus;
 import com.umc.reply.domain.usage.event.AdRewardedEvent;
 import com.umc.reply.domain.usage.event.UsageConfirmedEvent;
@@ -87,15 +88,26 @@ public class UsageCommandService {
     }
 
     /** 탈퇴한 달에 다시 가입한 회원이 전에 쓴 횟수와 광고로 받은 횟수를 이어받는다. 가입할 때 한 번 부른다. */
-    public void carryOver(long memberId, int usedCount, int adCount) {
+    public void carryOver(long memberId, YearMonth month, int usedCount, int adCount) {
         long usageId =
-                lockThisMonth(memberId)
+                lockMonth(memberId, month)
                         .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
         monthlyUsageRepository.carryOver(usageId, usedCount, adCount);
     }
 
+    /** 탈퇴 기록에 남길 이번 달 횟수. 탈퇴가 끝날 때까지 바뀌지 않게 잠근다. */
+    public MonthlyUsage lockForWithdrawal(long memberId) {
+        return lockThisMonth(memberId)
+                .flatMap(monthlyUsageRepository::findById)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+    }
+
     private Optional<Long> lockThisMonth(long memberId) {
-        String yearMonth = YearMonth.now(clock).toString();
+        return lockMonth(memberId, YearMonth.now(clock));
+    }
+
+    private Optional<Long> lockMonth(long memberId, YearMonth month) {
+        String yearMonth = month.toString();
         monthlyUsageRepository.insertIfAbsent(memberId, yearMonth);
         return monthlyUsageRepository.lockByMember(memberId, yearMonth);
     }

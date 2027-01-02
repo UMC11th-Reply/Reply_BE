@@ -11,7 +11,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
-/** 파일 저장소(S3). 파일은 앱이 직접 올리고 서버는 주소 발급과 확인만 한다. */
+/** 파일 저장소(S3). 파일은 앱이 직접 올리고 서버는 주소 발급, 확인, 삭제만 한다. */
 @Component
 public class StorageClient {
 
@@ -86,6 +86,18 @@ public class StorageClient {
             // ListBucket 권한이 없으면 없는 파일에도 403이 온다. 설정 오류이므로 숨기지 않는다.
             throw e;
         }
+    }
+
+    /** 없는 파일이어도 성공한다. 외부 호출이므로 트랜잭션 밖에서 부른다. */
+    public void delete(String key) {
+        s3Client.deleteObject(delete -> delete.bucket(bucket).key(key));
+    }
+
+    /** 이 경로로 시작하는 파일을 모두 지운다. 외부 호출이므로 트랜잭션 밖에서 부른다. */
+    public void deleteAll(String prefix) {
+        s3Client.listObjectsV2Paginator(list -> list.bucket(bucket).prefix(prefix))
+                .contents()
+                .forEach(file -> delete(file.key()));
     }
 
     @PreDestroy

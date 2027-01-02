@@ -48,15 +48,16 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
-| `STORAGE_BUCKET` | 문의 사진을 올리는 S3 버킷. 비어 있으면 사진 첨부만 실패합니다 |
+| `STORAGE_BUCKET` | 문의·프로필 사진을 올리는 S3 버킷. 비어 있으면 사진 기능만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` 권한이 필요합니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:ListBucket` 권한이 필요합니다 |
 | `FCM_CREDENTIALS` | 푸시를 보내는 Firebase 서비스 계정 키(JSON). 파일이면 `file:/경로/키.json`, 값으로 넣으면 `base64:인코딩한 값`으로 적습니다. 비어 있으면 푸시를 보내지 않습니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 | `ADMIN_INITIAL_LOGIN_ID` | 초기 관리자 아이디. 관리자 계정이 없는 DB에서만 사용합니다 |
 | `ADMIN_INITIAL_PASSWORD` | 초기 관리자 임시 비밀번호. 초기 계정을 만들 때 두 값을 함께 설정합니다 |
 | `ADMOB_AD_UNIT_IDS` | 보상형 광고 단위 번호(`ca-app-pub-…/` 뒤의 숫자). 쉼표로 여러 개. 비어 있으면 광고 보상을 주지 않습니다 |
 | `KAKAO_CLIENT_ID` | 카카오 네이티브 앱 키. 비어 있으면 카카오 로그인은 503으로 응답합니다 |
+| `KAKAO_ADMIN_KEY` | 카카오 어드민 키. 비어 있으면 탈퇴할 때 카카오 연결을 끊지 않습니다 |
 | `APPLE_CLIENT_ID` | iOS 앱의 번들 ID. 비어 있으면 Apple 로그인은 503으로 응답합니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고

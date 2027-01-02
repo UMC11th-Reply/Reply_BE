@@ -71,3 +71,6 @@ reply:
       client-id: ${KAKAO_CLIENT_ID:}
       issuer: https://kauth.kakao.com
       key-url: https://kauth.kakao.com/.well-known/jwks.json
+      # 탈퇴할 때 카카오 연결을 끊는 키. 비어 있으면 연결만 남고 탈퇴는 된다.
+      admin-key: ${KAKAO_ADMIN_KEY:}
+      unlink-url: https://kapi.kakao.com/v1/user/unlink

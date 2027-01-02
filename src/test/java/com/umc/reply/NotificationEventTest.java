@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -301,7 +302,7 @@ class NotificationEventTest {
 
     private void remaining(int count) {
         usageQueryService.getMyUsage(memberId);
-        usageCommandService.carryOver(memberId, 30 - count, 0);
+        usageCommandService.carryOver(memberId, YearMonth.now(clock), 30 - count, 0);
     }
 
     private long use() {

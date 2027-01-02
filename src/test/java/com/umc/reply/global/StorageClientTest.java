@@ -10,7 +10,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +26,16 @@ class StorageClientTest {
     private static final Map<String, Integer> STATUS_BY_PATH =
             Map.of("/bucket/uploaded.png", 200, "/bucket/forbidden.png", 403);
 
+    private static final String LIST_RESPONSE =
+            """
+            <ListBucketResult><IsTruncated>false</IsTruncated>
+            <Contents><Key>profile/1/a.png</Key></Contents>
+            <Contents><Key>profile/1/b.png</Key></Contents>
+            </ListBucketResult>
+            """;
+    private static final List<String> LISTED = new CopyOnWriteArrayList<>();
+    private static final List<String> DELETED = new CopyOnWriteArrayList<>();
+
     private static HttpServer server;
     private static StorageClient storageClient;
 
@@ -33,6 +45,20 @@ class StorageClientTest {
         server.createContext(
                 "/",
                 exchange -> {
+                    if (exchange.getRequestMethod().equals("GET")) {
+                        LISTED.add(exchange.getRequestURI().getQuery());
+                        byte[] body = LIST_RESPONSE.getBytes();
+                        exchange.sendResponseHeaders(200, body.length);
+                        exchange.getResponseBody().write(body);
+                        exchange.close();
+                        return;
+                    }
+                    if (exchange.getRequestMethod().equals("DELETE")) {
+                        DELETED.add(exchange.getRequestURI().getPath());
+                        exchange.sendResponseHeaders(204, -1);
+                        exchange.close();
+                        return;
+                    }
                     int status =
                             STATUS_BY_PATH.getOrDefault(exchange.getRequestURI().getPath(), 404);
                     exchange.sendResponseHeaders(status, -1);
@@ -91,6 +117,15 @@ class StorageClientTest {
     void exists() {
         assertThat(storageClient.exists("uploaded.png")).isTrue();
         assertThat(storageClient.exists("missing.png")).isFalse();
+    }
+
+    @Test
+    @DisplayName("회원 폴더에 있는 파일을 모두 지운다")
+    void deleteAll() {
+        storageClient.deleteAll("profile/1/");
+
+        assertThat(LISTED).singleElement().asString().contains("prefix=profile/1/");
+        assertThat(DELETED).containsExactly("/bucket/profile/1/a.png", "/bucket/profile/1/b.png");
     }
 
     @Test
