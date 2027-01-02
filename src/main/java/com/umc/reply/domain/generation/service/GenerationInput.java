@@ -92,7 +92,13 @@ record GenerationInput(
                 : digest(memberId, "REVIEW", review, rating, tone);
     }
 
-    private static String digest(Object... fields) {
+    String cacheHash(long memberId, String contextJson) {
+        // 같은 초안의 최초 변환과 다시 변환은 생성 ID에 관계없이 공유한다.
+        return digest(
+                polishing() ? originalPolishHash(memberId) : inputHash(memberId), contextJson);
+    }
+
+    static String digest(Object... fields) {
         try {
             MessageDigest hash = MessageDigest.getInstance("SHA-256");
             for (Object f : fields) {

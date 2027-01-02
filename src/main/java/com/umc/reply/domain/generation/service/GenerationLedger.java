@@ -16,11 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GenerationLedger {
+    private final GenerationCache cache;
     private final JdbcClient jdbc;
     private final UsageCommandService charges;
     private final UsageQueryService usage;
 
     record Attempt(long id, UUID token, long memberId, boolean reserved) {}
+
+    record Started(Attempt attempt, GenerationCache.Reply cached) {}
 
     private record Original(long id, String hash) {}
 
@@ -28,7 +31,7 @@ public class GenerationLedger {
             String type, String status, String hash, UUID token, String originalRequestHash) {}
 
     @Transactional
-    public Attempt begin(long memberId, GenerationInput input) {
+    public Started begin(long memberId, GenerationInput input, GenerationContext.Context context) {
         jdbc.sql("SELECT id FROM member WHERE id=? FOR UPDATE")
                 .param(memberId)
                 .query(Long.class)
@@ -106,6 +109,7 @@ public class GenerationLedger {
                     .update();
         }
         UUID token = UUID.randomUUID();
+        var cached = cache.claim(memberId, input, context, token);
         jdbc.sql(
                         """
                         UPDATE generation SET attempt_id=?, updated_at=now(),error_code=NULL,
@@ -114,7 +118,7 @@ public class GenerationLedger {
                 .params(token, id)
                 .update();
         if (paidAttempt) charges.reserve(memberId, id);
-        return new Attempt(id, token, memberId, paidAttempt);
+        return new Started(new Attempt(id, token, memberId, paidAttempt), cached);
     }
 
     // REVIEW에서 최초 생성 키 외에 키를 기록하는 요청은 다듬기뿐이다. 재생성에는 키가 없다.
@@ -140,7 +144,8 @@ public class GenerationLedger {
     }
 
     @Transactional
-    public int succeed(Attempt a, long started) {
+    public int succeed(Started request, GenerationCache.Reply reply, long started) {
+        Attempt a = request.attempt();
         int updated =
                 jdbc.sql(
                                 """
@@ -151,6 +156,7 @@ public class GenerationLedger {
                         .update();
         if (updated != 1) throw new BusinessException(TIMEOUT);
         checkDeadline(started);
+        if (request.cached() == null) cache.complete(a.token(), reply);
         if (a.reserved()) charges.confirm(a.id());
         int remaining = usage.getMyUsage(a.memberId()).remainingCount();
         // 잠금 대기 중 키보드 제한을 넘기면 확정까지 롤백하고 호출자가 예약을 취소한다.
@@ -170,7 +176,10 @@ public class GenerationLedger {
                                 """)
                         .params(code, a.id(), a.token())
                         .update();
-        if (updated == 1 && a.reserved()) charges.cancel(a.id());
+        if (updated == 1) {
+            cache.cancel(a.token());
+            if (a.reserved()) charges.cancel(a.id());
+        }
     }
 
     @Transactional
@@ -190,5 +199,6 @@ public class GenerationLedger {
                                         !"SUCCEEDED".equals(r.getString(4))))
                         .list();
         for (Attempt a : expired) fail(a, TIMEOUT.getCode());
+        cache.purgeExpired();
     }
 }

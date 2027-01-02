@@ -73,21 +73,23 @@ public class GenerationService {
         long started = System.nanoTime();
         var ctx = context.load(memberId, input);
         model.ensureConfigured();
-        var attempt = ledger.begin(memberId, input);
+        var request = ledger.begin(memberId, input, ctx);
+        var attempt = request.attempt();
         try {
             GenerationLedger.checkDeadline(started);
-            var output = model.generate(ctx.input());
-            var candidates = CandidatePolicy.validate(ctx, output);
-            int remaining = ledger.succeed(attempt, started);
-            return new Generated(
-                    attempt.id(),
-                    output.situation(),
-                    output.situationUncertain(),
-                    output.causes(),
-                    !output.urgentReasons().isEmpty(),
-                    output.urgentReasons(),
-                    candidates,
-                    remaining);
+            var reply = request.cached();
+            if (reply == null) {
+                var output = model.generate(ctx.input());
+                var candidates = CandidatePolicy.validate(ctx, output);
+                reply =
+                        new GenerationCache.Reply(
+                                output.situation(),
+                                output.situationUncertain(),
+                                output.causes(),
+                                output.urgentReasons(),
+                                candidates);
+            }
+            return reply.response(attempt.id(), ledger.succeed(request, reply, started));
         } catch (RuntimeException e) {
             var error =
                     e instanceof BusinessException business

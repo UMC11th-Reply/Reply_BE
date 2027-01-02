@@ -199,7 +199,8 @@ class GenerationApiTest {
         assertThat(polished.generationId()).isEqualTo(id);
         assertThat(polished.remainingCount()).isEqualTo(29);
         var retry = service.polish(member, UUID.randomUUID(), new Polish("감사드려요", REVIEW, id));
-        assertThat(retry.generationId()).isEqualTo(id);
+        assertThat(retry).isEqualTo(polished);
+        verify(model, times(2)).generate(any());
         assertThatThrownBy(() ->
                         service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, id)))
                 .isInstanceOfSatisfying(
@@ -419,7 +420,12 @@ class GenerationApiTest {
     @Test
     void polishWithReviewTiesRetryToOriginalDraftWithoutChangingMonthlyUsage() {
         String text = "감사해요 (010) 1234-5678";
-        long id = service.polish(member, key, new Polish(text, REVIEW, null)).generationId();
+        var initial = new Polish(text, REVIEW, null);
+        var first = service.polish(member, key, initial);
+        long id = first.generationId();
+        assertThat(service.polish(member, key, initial)).isEqualTo(first);
+        assertThat(service.polish(member, UUID.randomUUID(), initial).content())
+                .isEqualTo(first.content());
         var retry = service.polish(member, UUID.randomUUID(), new Polish(text, REVIEW, id));
         assertThat(retry.generationId()).isEqualTo(id);
         assertThatThrownBy(() ->
@@ -427,8 +433,10 @@ class GenerationApiTest {
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
-        verify(model, times(2)).generate(argThat(i -> i.text().equals("감사해요")));
+        verify(model).generate(argThat(i -> i.text().equals("감사해요")));
+        verify(model).generate(any());
         var fresh = service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, null));
+        verify(model, times(2)).generate(any());
         assertThat(fresh.generationId()).isNotEqualTo(id);
         assertThat(fresh.remainingCount()).isEqualTo(29);
     }
@@ -465,6 +473,7 @@ class GenerationApiTest {
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
         assertThat(count()).isEqualTo(28);
+        verify(model, times(3)).generate(any());
     }
 
     @Test
@@ -485,14 +494,20 @@ class GenerationApiTest {
         jdbc.sql("INSERT INTO tone_sample(member_id,content) VALUES (?, '철수님 늘 고맙습니다!')")
                 .param(member)
                 .update();
-        var result = service.polish(member, key, new Polish("맛있게 드셔서 감사", REVIEW, null));
+        var polish = new Polish("어머님과 또 오세요. 두 배로 100% 보답하겠습니다!", REVIEW, null);
+        var result = service.polish(member, key, polish);
+        assertThat(service.polish(member, key, polish)).isEqualTo(result);
         verify(model)
                 .generate(
                         argThat(i ->
                                 i.tone() == Tone.PERSONAL
+                                        && i.text().equals(polish.text())
                                         && i.examples().equals(List.of("늘 고맙습니다!"))
                                         && i.relatedNotices().isEmpty()));
         assertThat(result.content()).isEqualTo("고맙습니다!");
+        jdbc.sql("UPDATE store_notice SET content='화요일 휴무' WHERE store_id=?").param(store).update();
+        assertThat(service.polish(member, key, polish).content()).isEqualTo("고맙습니다!");
+        verify(model, times(2)).generate(any());
     }
 
     @Test
@@ -521,5 +536,153 @@ class GenerationApiTest {
         assertThatThrownBy(() -> service.polish(member, key, new Polish("정말 고마움", null, null)))
                 .isInstanceOf(BusinessException.class);
         assertThat(count()).isEqualTo(30);
+    }
+
+    @Test
+    void ordinaryRepliesSurviveMasking() {
+        for (String phrase :
+                List.of(
+                        "두 배로 100% 보답하겠습니다!",
+                        "가격은 그대로 9,900원입니다", "어머님과 또 오세요", "따님과 또 오세요", "두 배로 100 % 보답하겠습니다!")) {
+            when(model.generate(any()))
+                    .thenReturn(
+                            new Result(
+                                    Situation.PRAISE,
+                                    false,
+                                    List.of(),
+                                    List.of(),
+                                    List.of(new Draft(null, phrase, List.of())),
+                                    List.of()));
+            var reply =
+                    service.create(
+                            member,
+                            UUID.randomUUID(),
+                            new Create(REVIEW + phrase, 5, Tone.FRIENDLY));
+            assertThat(reply.candidates().getFirst().content()).isEqualTo(phrase);
+        }
+    }
+
+    @Test
+    void sameConditionsReuseFirstReplyAcrossKeysAndRegeneration() {
+        var first = service.create(member, key, create);
+        assertThat(service.create(member, key, create)).isEqualTo(first);
+        var again = service.create(member, UUID.randomUUID(), create);
+        assertThat(again.candidates()).isEqualTo(first.candidates());
+        assertThat(
+                        service.regenerate(
+                                member,
+                                first.generationId(),
+                                new Regenerate(REVIEW, 5, Tone.FRIENDLY, null, null)))
+                .isEqualTo(first);
+        verify(model, times(1)).generate(any());
+        assertThat(count()).isEqualTo(29);
+        service.create(newMember(), UUID.randomUUID(), create);
+        service.create(member, UUID.randomUUID(), new Create(REVIEW, 4, Tone.FRIENDLY));
+        service.create(member, UUID.randomUUID(), new Create(REVIEW, 5, Tone.POLITE));
+        service.regenerate(
+                member,
+                first.generationId(),
+                new Regenerate(REVIEW, 5, Tone.FRIENDLY, Situation.PRAISE, List.of()));
+        verify(model, times(5)).generate(any());
+        service.create(member, UUID.randomUUID(), new Create("다른 리뷰예요", 5, Tone.FRIENDLY));
+        assertThat(service.create(member, key, create).remainingCount()).isEqualTo(28);
+        verify(model, times(6)).generate(any());
+    }
+
+    @Test
+    void storeAndPersonalContextInvalidateCache() {
+        long store =
+                jdbc.sql("INSERT INTO store(member_id) VALUES (?) RETURNING id")
+                        .param(member)
+                        .query(Long.class)
+                        .single();
+        tones.addSample(member, "첫 번째 예시입니다");
+        var personal = new Create(REVIEW, 5, Tone.PERSONAL);
+        service.create(member, key, personal);
+        service.create(member, key, personal);
+        verify(model, times(1)).generate(any());
+        tones.addSample(member, "두 번째 예시입니다");
+        service.create(member, key, personal);
+        jdbc.sql("UPDATE store SET name='새 가게',category='CAFE' WHERE id=?").param(store).update();
+        service.create(member, key, personal);
+        jdbc.sql(
+                        "INSERT INTO store_notice(store_id,content,insertion,pinned,sort_order) VALUES (?, '금요일 휴무','EVERY_REPLY',true,1)")
+                .param(store)
+                .update();
+        assertThat(service.create(member, key, personal).candidates().getFirst().content())
+                .endsWith("금요일 휴무");
+        jdbc.sql("INSERT INTO store_banned_word(store_id,word) VALUES (?, '고맙습니다')")
+                .param(store)
+                .update();
+        assertThat(
+                        service.create(member, key, personal)
+                                .candidates()
+                                .getFirst()
+                                .warnings()
+                                .getFirst()
+                                .type())
+                .isEqualTo(Risk.BANNED_WORD);
+        verify(model, times(5)).generate(any());
+        var standard = UUID.randomUUID();
+        service.create(member, standard, create);
+        service.create(member, standard, create);
+        var sample = tones.addSample(member, "세 번째 예시입니다");
+        service.create(member, standard, create);
+        tones.updateSample(member, sample.id(), "변경한 말투 예시입니다");
+        service.create(member, standard, create);
+        verify(model, times(8)).generate(any());
+    }
+
+    @Test
+    void newKeyWhileGeneratingDoesNotStartAnotherCall() {
+        when(model.generate(any()))
+                .thenAnswer(call -> {
+                    assertThatThrownBy(() -> service.create(member, UUID.randomUUID(), create))
+                            .isInstanceOfSatisfying(
+                                    BusinessException.class,
+                                    e ->
+                                            assertThat(e.getErrorCode())
+                                                    .isEqualTo(GenerationErrorCode.IN_PROGRESS));
+                    return praise;
+                });
+        service.create(member, key, create);
+        verify(model, times(1)).generate(any());
+        assertThat(count()).isEqualTo(29);
+    }
+
+    @Test
+    void cacheExpiresAndIsDeletedWithMember() {
+        service.create(member, key, create);
+        assertThat(
+                        jdbc.sql("SELECT result::text FROM generation_cache WHERE member_id=?")
+                                .param(member)
+                                .query(String.class)
+                                .single())
+                .doesNotContain(REVIEW)
+                .contains("고맙습니다!");
+        expireCache();
+        service.create(member, key, create);
+        verify(model, times(2)).generate(any());
+        expireCache();
+        ledger.recover();
+        assertThat(cacheCount()).isZero();
+        service.create(member, key, create);
+        assertThat(cacheCount()).isOne();
+        jdbc.sql("DELETE FROM member WHERE id=?").param(member).update();
+        assertThat(cacheCount()).isZero();
+    }
+
+    private void expireCache() {
+        jdbc.sql(
+                        "UPDATE generation_cache SET expires_at=now()-interval '1 second' WHERE member_id=?")
+                .param(member)
+                .update();
+    }
+
+    private int cacheCount() {
+        return jdbc.sql("SELECT count(*) FROM generation_cache WHERE member_id=?")
+                .param(member)
+                .query(Integer.class)
+                .single();
     }
 }

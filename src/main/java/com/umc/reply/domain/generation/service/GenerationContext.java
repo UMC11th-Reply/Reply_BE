@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +22,7 @@ public class GenerationContext {
     private final JdbcClient jdbc;
     private final ToneService tones;
     private final Clock clock;
+    private final JsonMapper mapper;
 
     private record Store(
             long id,
@@ -28,7 +30,9 @@ public class GenerationContext {
             String category,
             String reward,
             boolean enabled,
-            String contact) {}
+            String contact,
+            String updated,
+            String noticesUpdated) {}
 
     private record Notice(String content, boolean always) {}
 
@@ -37,7 +41,8 @@ public class GenerationContext {
             List<String> always,
             String contact,
             List<String> related,
-            List<String> banned) {}
+            List<String> banned,
+            String settingsHash) {}
 
     @Transactional
     public Context load(long memberId, GenerationInput request) {
@@ -50,7 +55,7 @@ public class GenerationContext {
         var store =
                 jdbc.sql(
                                 """
-                                SELECT id,name,category,reward_policy,notice_enabled,contact FROM store WHERE member_id=?
+                                SELECT id,name,category,reward_policy,notice_enabled,contact,updated_at,notice_updated_at FROM store WHERE member_id=?
                                 """)
                         .param(memberId)
                         .query((r, i) ->
@@ -60,9 +65,11 @@ public class GenerationContext {
                                         r.getString(3),
                                         r.getString(4),
                                         r.getBoolean(5),
-                                        r.getString(6)))
+                                        r.getString(6),
+                                        r.getString(7),
+                                        r.getString(8)))
                         .optional()
-                        .orElse(new Store(0, null, null, null, false, null));
+                        .orElse(new Store(0, null, null, null, false, null, null, null));
         List<String> examples = new ArrayList<>();
         if (tone == Tone.PERSONAL) {
             profile.samples().stream()
@@ -95,19 +102,17 @@ public class GenerationContext {
                         .query(String.class)
                         .list();
         List<String> menus =
-                request.polishing()
-                        ? List.of()
-                        : jdbc
-                                .sql(
-                                        "SELECT name FROM store_menu WHERE store_id=? ORDER BY sort_order,id LIMIT 30")
-                                .param(store.id())
-                                .query(String.class)
-                                .list()
-                                .stream()
-                                .map(GenerationInput::mask)
-                                .toList();
+                jdbc
+                        .sql(
+                                "SELECT name FROM store_menu WHERE store_id=? ORDER BY sort_order,id LIMIT 30")
+                        .param(store.id())
+                        .query(String.class)
+                        .list()
+                        .stream()
+                        .map(GenerationInput::mask)
+                        .toList();
         List<String> always = new ArrayList<>(), related = new ArrayList<>();
-        if (store.enabled() && !request.polishing()) {
+        if (store.enabled()) {
             jdbc.sql(
                             """
                             SELECT content,insertion FROM store_notice WHERE store_id=? AND (pinned OR ? BETWEEN start_date AND end_date)
@@ -122,6 +127,14 @@ public class GenerationContext {
                         else related.add(n.content());
                     });
         }
+        // 변환할 때도 설정 변경은 감지하되 공지·메뉴를 모델에 전달하거나 결과에 붙이지 않는다.
+        String settingsHash =
+                GenerationInput.digest(
+                        mapper.writeValueAsString(store),
+                        mapper.writeValueAsString(profile),
+                        request.polishing()
+                                ? mapper.writeValueAsString(List.of(menus, always, related))
+                                : null);
         return new Context(
                 new Input(
                         mask(request.review()),
@@ -133,17 +146,20 @@ public class GenerationContext {
                         request.polishing() ? null : mask(store.name()),
                         request.polishing() ? null : store.category(),
                         request.polishing() ? null : mask(store.reward()),
-                        menus,
+                        request.polishing() ? List.of() : menus,
                         banned.stream()
                                 .map(GenerationInput::mask)
                                 .filter(s -> !s.isBlank())
                                 .toList(),
                         examples,
-                        related.stream().map(GenerationInput::mask).toList()),
-                always,
+                        request.polishing()
+                                ? List.of()
+                                : related.stream().map(GenerationInput::mask).toList()),
+                request.polishing() ? List.of() : always,
                 request.polishing() ? null : store.contact(),
-                related,
-                banned);
+                request.polishing() ? List.of() : related,
+                banned,
+                settingsHash);
     }
 
     // 식별자가 잘려서 남지 않도록 전체를 가린 다음 유니코드 문자 단위로 자른다.
