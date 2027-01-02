@@ -2,10 +2,8 @@ package com.umc.reply.domain.usage.repository;
 
 import java.time.LocalDate;
 
-/** 같은 시점의 월별 사용량과 하루 집계. 사용 내역이 없는 달은 날짜가 null인 한 행을 반환한다. */
-public interface UsageSnapshot {
-
-    String getYearMonth();
+/** 한 달 횟수와 그중 하루의 사용 횟수. 쓴 날이 없으면 date가 null이고 count가 0이다. */
+public interface UsageByDate {
 
     int getBaseCount();
 

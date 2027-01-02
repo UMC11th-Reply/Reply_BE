@@ -9,13 +9,13 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** PostgreSQL은 글에 널 문자(U+0000)를 저장하지 못한다. */
-@Pattern(regexp = "[^\\x00]*")
+/** 널 문자와 반만 남은 이모지(짝이 없는 서로게이트)는 PostgreSQL에 그대로 저장할 수 없다. */
+@Pattern(regexp = "[^\\x00\\p{Cs}]*")
 @ReportAsSingleViolation
 @Constraint(validatedBy = {})
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.TYPE_USE})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface NoNullCharacter {
+public @interface StorableText {
 
     String message() default "쓸 수 없는 문자가 있습니다.";
 

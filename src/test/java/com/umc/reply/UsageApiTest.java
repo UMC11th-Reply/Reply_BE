@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -17,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -40,6 +43,7 @@ class UsageApiTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
+    @Autowired private TransactionTemplate transactionTemplate;
     @MockitoBean private Clock clock;
 
     private long memberId;
@@ -172,6 +176,42 @@ class UsageApiTest {
     }
 
     @Test
+    @DisplayName("조회하는 동안 차감돼도 사용 횟수와 날짜별 합계가 같다")
+    void readWhileCharging() throws Exception {
+        // given
+        getUsage();
+        long usageId =
+                jdbc.sql("SELECT id FROM monthly_usage WHERE member_id = ?")
+                        .param(memberId)
+                        .query(Long.class)
+                        .single();
+
+        CountDownLatch firstRead = new CountDownLatch(1);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            // when: 차감이 먼저 끝나 버리지 않도록 첫 조회를 기다렸다가 나머지를 차감한다
+            Future<Boolean> charging =
+                    executor.submit(() -> {
+                        charge(usageId);
+                        boolean read = firstRead.await(10, TimeUnit.SECONDS);
+                        for (int i = 1; i < 30; i++) {
+                            charge(usageId);
+                        }
+                        return read;
+                    });
+
+            // then
+            while (!charging.isDone()) {
+                expectSameCount();
+                firstRead.countDown();
+            }
+            assertThat(charging.get()).isTrue();
+        }
+        expectSameCount();
+        getUsage().andExpect(jsonPath("$.data.usedCount").value(30));
+    }
+
+    @Test
     @DisplayName("탈퇴한 회원의 토큰이면 401 응답을 받는다")
     void withdrawnMember() throws Exception {
         // given
@@ -209,6 +249,22 @@ class UsageApiTest {
                         """)
                 .params(usageId, generationId, status, OffsetDateTime.parse(createdAt))
                 .update();
+    }
+
+    private void charge(long usageId) {
+        transactionTemplate.executeWithoutResult(status -> {
+            use(usageId, "RESERVED", "2026-12-30T12:00:00+09:00");
+            jdbc.sql("UPDATE monthly_usage SET used_count = used_count + 1 WHERE id = ?")
+                    .param(usageId)
+                    .update();
+        });
+    }
+
+    private void expectSameCount() throws Exception {
+        String body = getUsage().andReturn().getResponse().getContentAsString();
+        List<Integer> counts = JsonPath.read(body, "$.data.dailyCounts[*].count");
+        assertThat(counts.stream().mapToInt(Integer::intValue).sum())
+                .isEqualTo(JsonPath.<Integer>read(body, "$.data.usedCount"));
     }
 
     private long countRows() {

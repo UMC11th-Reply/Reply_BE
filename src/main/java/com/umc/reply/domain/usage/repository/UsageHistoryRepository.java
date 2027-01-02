@@ -3,7 +3,6 @@ package com.umc.reply.domain.usage.repository;
 import com.umc.reply.domain.usage.entity.UsageHistory;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -72,21 +71,4 @@ public interface UsageHistoryRepository extends JpaRepository<UsageHistory, Long
                     """,
             nativeQuery = true)
     void increaseDailyReplyCount(LocalDate date);
-
-    /** 월별 사용량과 한국 날짜별 집계를 한 SQL로 읽어 예약·취소 중에도 기준 시점을 맞춘다. */
-    @Query(
-            value =
-                    """
-                    SELECT m.year_month AS "yearMonth", m.base_count AS "baseCount",
-                           m.ad_count AS "adCount", m.used_count AS "usedCount",
-                           CAST(h.created_at AT TIME ZONE 'Asia/Seoul' AS date) AS "date",
-                           count(h.id) AS "count"
-                    FROM monthly_usage m
-                    LEFT JOIN usage_history h ON h.monthly_usage_id = m.id AND h.status <> 'CANCELED'
-                    WHERE m.member_id = :memberId AND m.year_month = :yearMonth
-                    GROUP BY m.id, 5
-                    ORDER BY 5
-                    """,
-            nativeQuery = true)
-    List<UsageSnapshot> findSnapshot(long memberId, String yearMonth);
 }

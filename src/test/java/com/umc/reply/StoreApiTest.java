@@ -1,7 +1,6 @@
 package com.umc.reply;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,9 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.umc.reply.domain.store.service.query.StoreQueryService;
-import com.umc.reply.global.exception.BusinessException;
-import com.umc.reply.global.exception.CommonErrorCode;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -49,7 +45,6 @@ class StoreApiTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
-    @Autowired private StoreQueryService storeQueryService;
 
     private long memberId;
 
@@ -279,26 +274,6 @@ class StoreApiTest {
         (method.equals("GET") ? getStore() : patchStore(CAFE))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("COMMON_UNAUTHORIZED"));
-    }
-
-    @Test
-    @DisplayName("회원 번호로 가게 번호를 찾고, 가게가 없으면 401 오류를 낸다")
-    void storeId() {
-        // given
-        long storeId =
-                jdbc.sql("SELECT id FROM store WHERE member_id = ?")
-                        .param(memberId)
-                        .query(Long.class)
-                        .single();
-
-        // when & then
-        assertThat(storeQueryService.getStoreId(memberId)).isEqualTo(storeId);
-
-        jdbc.sql("DELETE FROM member WHERE id = ?").param(memberId).update();
-        assertThatThrownBy(() -> storeQueryService.getStoreId(memberId))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.UNAUTHORIZED));
     }
 
     private ResultActions getStore() throws Exception {

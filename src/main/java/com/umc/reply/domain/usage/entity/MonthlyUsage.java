@@ -28,8 +28,4 @@ public class MonthlyUsage {
     private int adCount;
 
     private int usedCount;
-
-    public int getRemainingCount() {
-        return baseCount + adCount - usedCount;
-    }
 }
