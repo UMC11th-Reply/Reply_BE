@@ -38,4 +38,15 @@ public class MemberCommandService {
             throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
         }
     }
+
+    /** 프로필 사진의 키를 바꾸고 이전 키를 돌려준다. 이전 사진이 없으면 null이다. */
+    public String changeProfileImage(long memberId, String imageKey) {
+        Member member =
+                memberRepository
+                        .findWithLockById(memberId)
+                        .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        String oldKey = member.getProfileImageKey();
+        member.changeProfileImage(imageKey);
+        return oldKey;
+    }
 }

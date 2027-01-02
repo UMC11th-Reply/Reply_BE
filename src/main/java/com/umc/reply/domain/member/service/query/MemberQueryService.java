@@ -8,7 +8,9 @@ import com.umc.reply.domain.member.entity.Member;
 import com.umc.reply.domain.member.repository.MemberRepository;
 import com.umc.reply.global.exception.BusinessException;
 import com.umc.reply.global.exception.CommonErrorCode;
+import com.umc.reply.global.external.storage.StorageClient;
 import java.time.Clock;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MemberQueryService {
 
+    private static final Duration IMAGE_VALIDITY = Duration.ofHours(1);
+
     private final MemberRepository memberRepository;
     private final SocialAccountQueryService socialAccountQueryService;
     private final TermsQueryService termsQueryService;
+    private final StorageClient storageClient;
     private final Clock clock;
 
     public MyInfoResponse getMyInfo(long memberId) {
@@ -33,11 +38,16 @@ public class MemberQueryService {
                 memberId,
                 provider,
                 termsQueryService.hasAgreedToRequired(memberId),
+                imageUrl(member.getProfileImageKey()),
                 member.getCreatedAt().atZone(clock.getZone()).toOffsetDateTime());
     }
 
     public NotificationSettingsResponse getSettings(long memberId) {
         return NotificationSettingsResponse.from(find(memberId));
+    }
+
+    private String imageUrl(String imageKey) {
+        return imageKey == null ? null : storageClient.presignDownload(imageKey, IMAGE_VALIDITY);
     }
 
     private Member find(long memberId) {

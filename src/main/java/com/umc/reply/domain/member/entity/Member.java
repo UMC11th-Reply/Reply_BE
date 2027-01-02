@@ -32,10 +32,17 @@ public class Member {
     @Column(insertable = false, updatable = false)
     private boolean reportAlert;
 
+    /** 저장소에 있는 프로필 사진의 키. 사진이 없으면 null */
+    private String profileImageKey;
+
     /** 가입 시각 */
     private Instant createdAt;
 
     public Member(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public void changeProfileImage(String profileImageKey) {
+        this.profileImageKey = profileImageKey;
     }
 }

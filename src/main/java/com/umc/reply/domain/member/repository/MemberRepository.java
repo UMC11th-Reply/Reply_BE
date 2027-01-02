@@ -1,7 +1,10 @@
 package com.umc.reply.domain.member.repository;
 
 import com.umc.reply.domain.member.entity.Member;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -11,6 +14,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Modifying
     @Query(value = "INSERT INTO store (member_id) VALUES (:memberId)", nativeQuery = true)
     void insertEmptyStore(long memberId);
+
+    /** 탈퇴와 사진 변경이 겹치지 않게 회원을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Member> findWithLockById(long id);
 
     /** null인 값은 그대로 둔다. 없는 회원이면 0이다. */
     @Modifying(clearAutomatically = true)

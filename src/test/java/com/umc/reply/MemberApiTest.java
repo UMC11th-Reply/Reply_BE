@@ -1,12 +1,29 @@
 package com.umc.reply;
 
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.umc.reply.global.external.storage.PresignedUpload;
+import com.umc.reply.global.external.storage.StorageClient;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,9 +36,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import software.amazon.awssdk.core.exception.SdkClientException;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -30,9 +50,11 @@ class MemberApiTest {
 
     private static final String ME = "/api/v1/members/me";
     private static final String SETTINGS = ME + "/settings";
+    private static final String IMAGE = ME + "/profile-image";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
+    @MockitoBean private StorageClient storageClient;
 
     private long memberId;
 
@@ -126,6 +148,94 @@ class MemberApiTest {
                 .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
         expectSettings(
                 mockMvc.perform(get(SETTINGS).with(login(memberId))), true, true, false, true);
+    }
+
+    @Test
+    @DisplayName("본인 전용 키로 프로필 사진 업로드 주소를 준다")
+    void profileImageUploadUrl() throws Exception {
+        given(storageClient.presignUpload(any(), eq("image/png"), eq(1000L), any()))
+                .willReturn(new PresignedUpload("https://s3.example.com/put", Instant.now()));
+
+        image(post(IMAGE + "/upload-url"), "{\"contentType\":\"image/png\",\"sizeBytes\":1000}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.uploadUrl").value("https://s3.example.com/put"))
+                .andExpect(
+                        jsonPath("$.data.imageKey").value(startsWith("profile/" + memberId + "/")))
+                .andExpect(jsonPath("$.data.imageKey").value(endsWith(".png")));
+        for (String body :
+                List.of(
+                        "{\"contentType\":\"image/gif\",\"sizeBytes\":1000}",
+                        "{\"contentType\":\"image/png\",\"sizeBytes\":10485761}")) {
+            image(post(IMAGE + "/upload-url"), body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_IMAGE_INVALID"));
+        }
+        image(post(IMAGE + "/upload-url"), "{\"contentType\":\"image/png\",\"sizeBytes\":0}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("사진을 저장하면 내 정보에 보이고, 바꾸거나 지우면 이전 파일을 지운다")
+    void changeProfileImage() throws Exception {
+        String first = key(memberId);
+        String second = key(memberId);
+        given(storageClient.exists(any())).willReturn(true);
+        given(storageClient.presignDownload(eq(first), any())).willReturn("https://s3/first");
+        mockMvc.perform(get(ME).with(login(memberId)))
+                .andExpect(jsonPath("$.data.profileImageUrl").value(nullValue()));
+
+        save(first).andExpect(status().isOk());
+        save(first).andExpect(status().isOk());
+        mockMvc.perform(get(ME).with(login(memberId)))
+                .andExpect(jsonPath("$.data.profileImageUrl").value("https://s3/first"));
+        verify(storageClient, never()).delete(any());
+
+        willThrow(SdkClientException.create("down")).given(storageClient).delete(first);
+        save(second).andExpect(status().isOk());
+        verify(storageClient).delete(first);
+
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(delete(IMAGE).with(login(memberId))).andExpect(status().isOk());
+        }
+        verify(storageClient, times(1)).delete(second);
+        mockMvc.perform(get(ME).with(login(memberId)))
+                .andExpect(jsonPath("$.data.profileImageUrl").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("남의 사진, 틀린 키, 올리지 않은 사진은 저장하지 않는다")
+    void invalidProfileImage() throws Exception {
+        given(storageClient.exists(any())).willReturn(true);
+        for (String key :
+                List.of(
+                        key(memberId + 1),
+                        "feedback/" + memberId + "/" + UUID.randomUUID() + ".png",
+                        "profile/" + memberId + "/../" + UUID.randomUUID() + ".png")) {
+            save(key)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MEMBER_PROFILE_IMAGE_INVALID"));
+        }
+        given(storageClient.exists(any())).willReturn(false);
+        save(key(memberId)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(ME).with(login(memberId)))
+                .andExpect(jsonPath("$.data.profileImageUrl").value(nullValue()));
+    }
+
+    private static String key(long memberId) {
+        return "profile/" + memberId + "/" + UUID.randomUUID() + ".png";
+    }
+
+    private ResultActions save(String imageKey) throws Exception {
+        return image(put(IMAGE), "{\"imageKey\":\"" + imageKey + "\"}");
+    }
+
+    private ResultActions image(MockHttpServletRequestBuilder request, String body)
+            throws Exception {
+        return mockMvc.perform(
+                request.with(login(memberId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
     }
 
     private ResultActions change(String body) throws Exception {

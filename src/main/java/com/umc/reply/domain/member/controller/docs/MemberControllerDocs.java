@@ -1,11 +1,15 @@
 package com.umc.reply.domain.member.controller.docs;
 
 import com.umc.reply.domain.member.dto.request.NotificationSettingsRequest;
+import com.umc.reply.domain.member.dto.request.ProfileImageRequest;
+import com.umc.reply.domain.member.dto.request.ProfileImageUploadRequest;
 import com.umc.reply.domain.member.dto.response.MyInfoResponse;
 import com.umc.reply.domain.member.dto.response.NotificationSettingsResponse;
+import com.umc.reply.domain.member.dto.response.ProfileImageUploadResponse;
 import com.umc.reply.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 @Tag(name = "회원")
 public interface MemberControllerDocs {
@@ -25,4 +29,22 @@ public interface MemberControllerDocs {
                     """)
     ApiResponse<NotificationSettingsResponse> changeSettings(
             long memberId, NotificationSettingsRequest request);
+
+    @Operation(
+            summary = "[G101] 프로필 사진 업로드 주소 받기",
+            description =
+                    """
+                    10분 동안 쓸 수 있는 주소를 줍니다. 보낸 형식을 Content-Type으로 넣고 같은 크기의 사진을 PUT으로 올린 뒤,
+                    `imageKey`를 프로필 사진 저장에 보냅니다.
+                    """)
+    ApiResponse<ProfileImageUploadResponse> issueProfileImageUploadUrl(
+            long memberId, @Valid ProfileImageUploadRequest request);
+
+    @Operation(
+            summary = "[G101] 프로필 사진 저장",
+            description = "올린 사진을 프로필로 저장합니다. 이전 사진은 지웁니다. 사진 주소는 내 계정에서 줍니다.")
+    ApiResponse<Void> changeProfileImage(long memberId, @Valid ProfileImageRequest request);
+
+    @Operation(summary = "[G101] 프로필 사진 삭제", description = "사진이 없어도 성공합니다.")
+    ApiResponse<Void> removeProfileImage(long memberId);
 }
