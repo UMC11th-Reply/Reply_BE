@@ -48,6 +48,9 @@ public class Notification {
 
     private Instant deletedAt;
 
+    /** 푸시를 보낼 시각. 보내기 직전에 null로 바꾼다. */
+    private Instant pushAt;
+
     /** 이 시각부터 받은 알림만 목록에 보이고 모두 읽음에 들어간다. */
     public static Instant visibleFrom(ZonedDateTime now) {
         return now.minusMonths(VISIBLE_MONTHS).toInstant();
