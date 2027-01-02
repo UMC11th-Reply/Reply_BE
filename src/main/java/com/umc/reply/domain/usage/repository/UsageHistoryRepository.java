@@ -3,7 +3,6 @@ package com.umc.reply.domain.usage.repository;
 import com.umc.reply.domain.usage.entity.UsageHistory;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -72,18 +71,4 @@ public interface UsageHistoryRepository extends JpaRepository<UsageHistory, Long
                     """,
             nativeQuery = true)
     void increaseDailyReplyCount(LocalDate date);
-
-    /** 한국 날짜별로 센다. 실패해서 돌려준 횟수는 뺀다. */
-    @Query(
-            value =
-                    """
-                    SELECT CAST(created_at AT TIME ZONE 'Asia/Seoul' AS date) AS "date",
-                           count(*) AS "count"
-                    FROM usage_history
-                    WHERE monthly_usage_id = :monthlyUsageId AND status <> 'CANCELED'
-                    GROUP BY 1
-                    ORDER BY 1
-                    """,
-            nativeQuery = true)
-    List<DailyUsageCount> countByDate(long monthlyUsageId);
 }
