@@ -137,6 +137,7 @@ class NoticeApiTest {
                     """
                     {"content":" ","insertion":"WHEN_RELATED","pinned":true}   | content
                     {"content":"가\\u0000","insertion":"WHEN_RELATED","pinned":true} | content
+                    {"content":"가\\uD83D","insertion":"WHEN_RELATED","pinned":true} | content
                     {"content":"12345678901234567890123456789012345678901","insertion":"WHEN_RELATED","pinned":true} | content
                     {"content":"공지","pinned":true}                           | insertion
                     {"content":"공지","insertion":"WHEN_RELATED"}              | pinned
@@ -150,6 +151,14 @@ class NoticeApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"))
                 .andExpect(jsonPath("$.data." + field).isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("넣는 방식을 숫자로 보내면 400 응답을 받는다")
+    void numericInsertion() throws Exception {
+        send(post(URL), "{\"content\":\"공지\",\"insertion\":0,\"pinned\":true}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
     }
 
     @Test
