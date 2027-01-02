@@ -1,0 +1,43 @@
+package com.umc.reply.domain.member.service.query;
+
+import com.umc.reply.domain.auth.enums.SocialProvider;
+import com.umc.reply.domain.auth.service.query.SocialAccountQueryService;
+import com.umc.reply.domain.member.dto.response.MyInfoResponse;
+import com.umc.reply.domain.member.entity.Member;
+import com.umc.reply.domain.member.repository.MemberRepository;
+import com.umc.reply.global.exception.BusinessException;
+import com.umc.reply.global.exception.CommonErrorCode;
+import java.time.Clock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MemberQueryService {
+
+    private final MemberRepository memberRepository;
+    private final SocialAccountQueryService socialAccountQueryService;
+    private final TermsQueryService termsQueryService;
+    private final Clock clock;
+
+    public MyInfoResponse getMyInfo(long memberId) {
+        Member member =
+                memberRepository.findById(memberId).orElseThrow(MemberQueryService::withdrawn);
+        SocialProvider provider =
+                socialAccountQueryService
+                        .findProvider(memberId)
+                        .orElseThrow(MemberQueryService::withdrawn);
+        return new MyInfoResponse(
+                memberId,
+                provider,
+                termsQueryService.hasAgreedToRequired(memberId),
+                member.getCreatedAt().atZone(clock.getZone()).toOffsetDateTime());
+    }
+
+    /** 토큰은 맞는데 회원이 없으면 탈퇴한 회원의 토큰이다. */
+    private static BusinessException withdrawn() {
+        return new BusinessException(CommonErrorCode.UNAUTHORIZED);
+    }
+}
