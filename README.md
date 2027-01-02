@@ -48,9 +48,9 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
-| `STORAGE_BUCKET` | 문의 사진을 올리는 S3 버킷. 비어 있으면 사진 첨부만 실패합니다 |
+| `STORAGE_BUCKET` | 문의·프로필 사진을 올리는 S3 버킷. 비어 있으면 사진 기능만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` 권한이 필요합니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:ListBucket` 권한이 필요합니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 | `KAKAO_CLIENT_ID` | 카카오 네이티브 앱 키. 비어 있으면 카카오 로그인은 503으로 응답합니다 |
 | `KAKAO_ADMIN_KEY` | 카카오 어드민 키. 비어 있으면 탈퇴할 때 카카오 연결을 끊지 않습니다 |
