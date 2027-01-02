@@ -49,3 +49,7 @@ reply:
       client-id: ${KAKAO_CLIENT_ID:}
       issuer: https://kauth.kakao.com
       key-url: https://kauth.kakao.com/.well-known/jwks.json
+  admob:
+    # 우리 앱의 보상형 광고 단위 번호(슬래시 뒤 숫자). 쉼표로 여러 개를 넣고, 비어 있으면 보상을 주지 않는다.
+    ad-unit-ids: ${ADMOB_AD_UNIT_IDS:}
+    key-url: https://www.gstatic.com/admob/reward/verifier-keys.json
