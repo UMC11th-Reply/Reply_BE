@@ -1,0 +1,200 @@
+{
+  "type": "object",
+  "properties": {
+    "situationUncertain": {
+      "type": "boolean"
+    },
+    "causes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "TASTE",
+          "QUANTITY",
+          "PACKAGING",
+          "DELIVERY",
+          "DELAY",
+          "MISSING",
+          "HYGIENE",
+          "PRICE",
+          "SERVICE"
+        ]
+      }
+    },
+    "urgentReasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "HYGIENE",
+          "REFUND",
+          "HEALTH",
+          "ABUSE"
+        ]
+      }
+    },
+    "noticeIndexes": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "answer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "situation": {
+              "type": "string",
+              "enum": [
+                "PRAISE",
+                "REQUEST"
+              ]
+            },
+            "first": {
+              "$ref": "#/$defs/singleDraft"
+            }
+          },
+          "required": [
+            "situation",
+            "first"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "situation": {
+              "type": "string",
+              "enum": [
+                "COMPLAINT",
+                "SEVERE",
+                "MALICIOUS"
+              ]
+            },
+            "first": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "APOLOGY_IMPROVE"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "warnings": {
+                  "$ref": "#/$defs/warnings"
+                }
+              },
+              "required": [
+                "strategy",
+                "content",
+                "warnings"
+              ],
+              "additionalProperties": false
+            },
+            "second": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "APOLOGY_EXPLAIN"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "warnings": {
+                  "$ref": "#/$defs/warnings"
+                }
+              },
+              "required": [
+                "strategy",
+                "content",
+                "warnings"
+              ],
+              "additionalProperties": false
+            },
+            "third": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "APOLOGY_CONTACT"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "warnings": {
+                  "$ref": "#/$defs/warnings"
+                }
+              },
+              "required": [
+                "strategy",
+                "content",
+                "warnings"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "situation",
+            "first",
+            "second",
+            "third"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "situationUncertain",
+    "causes",
+    "urgentReasons",
+    "noticeIndexes",
+    "answer"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "PERSONAL_INFO",
+          "OVERPROMISE",
+          "SAFETY_ASSERTION",
+          "COMPETITOR",
+          "PROFANITY",
+          "BANNED_WORD"
+        ]
+      }
+    },
+    "singleDraft": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "type": "null"
+        },
+        "content": {
+          "type": "string"
+        },
+        "warnings": {
+          "$ref": "#/$defs/warnings"
+        }
+      },
+      "required": [
+        "strategy",
+        "content",
+        "warnings"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
