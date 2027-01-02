@@ -6,3 +6,8 @@ spring:
 logging:
   level:
     root: info
+
+reply:
+  dev-token:
+    # 비어 있으면 개발용 토큰을 아무도 받을 수 없다.
+    password: ${DEV_TOKEN_PASSWORD:}

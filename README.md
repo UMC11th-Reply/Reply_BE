@@ -33,11 +33,11 @@ Swagger UI에서 태그를 검색할 수 있습니다. **Authorize**에서 Beare
 
 소셜 로그인 없이 API를 테스트할 때 씁니다. `local`, `dev`에서만 동작하고 `prod`에는 없습니다.
 
-1. Swagger UI의 **개발용**에서 `POST /api/v1/dev/token`에 `{ "memberId": 1 }`을 보냅니다.
+1. Swagger UI의 **개발용**에서 `POST /api/v1/dev/token`에 `{ "memberId": 1 }`을 보냅니다. `dev` 서버에서는 `{ "memberId": 1, "password": "팀 비밀번호" }`를 보냅니다.
 2. 응답의 `accessToken`을 **Authorize**에 넣고 API를 실행합니다. 1시간 동안 쓸 수 있고, 로컬 서버를 다시 켜면 새로 받아야 합니다.
 
 Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호를 받습니다. 토큰은 회원이 DB에 있는지 확인하지 않고 만듭니다.
-`dev` 서버의 개발용 토큰은 누구나 받을 수 있으므로 가짜 데이터만 넣습니다.
+`dev` 서버에는 환경변수 `DEV_TOKEN_PASSWORD`를 16자 이상의 임의 값으로 넣습니다. 비어 있으면 토큰을 받을 수 없습니다(403). 팀원은 비밀번호만 알면 어떤 회원 번호로도 토큰을 받을 수 있으므로 가짜 데이터만 넣습니다.
 
 ### 환경변수
 
@@ -51,6 +51,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `STORAGE_BUCKET` | 문의·프로필 사진을 올리는 S3 버킷. 비어 있으면 사진 기능만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:ListBucket` 권한이 필요합니다 |
+| `FCM_CREDENTIALS` | 푸시를 보내는 Firebase 서비스 계정 키(JSON). 파일이면 `file:/경로/키.json`, 값으로 넣으면 `base64:인코딩한 값`으로 적습니다. 비어 있으면 푸시를 보내지 않습니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 | `ADMOB_AD_UNIT_IDS` | 보상형 광고 단위 번호(`ca-app-pub-…/` 뒤의 숫자). 쉼표로 여러 개. 비어 있으면 광고 보상을 주지 않습니다 |
 | `KAKAO_CLIENT_ID` | 카카오 네이티브 앱 키. 비어 있으면 카카오 로그인은 503으로 응답합니다 |
@@ -117,6 +118,13 @@ src/main/java/com/umc/reply/
 테이블은 `src/main/resources/db/migration`의 Flyway 파일로만 변경합니다. 이미 공유한 파일은 수정하지 않고 `V20261230_2350__create_tables.sql`처럼 날짜와 시간을 붙인 새 파일을 추가합니다.
 
 `local`, `dev`에서는 `db/testdata`도 실행해 1번 회원과 빈 가게를 넣습니다. `prod`에는 들어가지 않습니다.
+
+### 개발 서버 배포
+
+`dev`에 머지되면 `Deploy dev` 워크플로가 빌드와 테스트를 거쳐 개발 서버(https://api-dev.repl.ai.kr)에 자동으로 올립니다. 새 버전이 켜지지 않으면 이전 버전으로 되돌리고 실패로 표시합니다. 다시 배포하려면 Actions의 `Deploy dev`에서 `dev`를 골라 실행합니다.
+
+- DB 변경 파일의 날짜가 이미 배포된 파일보다 앞서면 서버가 켜지지 않습니다. 머지하기 전에 `dev`의 마지막 파일보다 뒤인지 확인합니다.
+- 새 환경변수는 머지하기 전에 손성원에게 알려 서버에 먼저 넣습니다. 값은 PR과 코드에 적지 않습니다.
 
 ### 공통 응답
 

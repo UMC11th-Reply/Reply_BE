@@ -73,15 +73,17 @@ class StorageClientTest {
     }
 
     @Test
-    @DisplayName("정해진 시간 동안 사진을 볼 수 있는 주소를 만든다")
+    @DisplayName("10분 동안 볼 수 있는 조회 주소를 만든다")
     void presignDownload() {
         var url =
                 UriComponentsBuilder.fromUriString(
                                 storageClient.presignDownload(
-                                        "profile/1/a.png", Duration.ofHours(1)))
+                                        "feedback/1/a.png", Duration.ofMinutes(10)))
                         .build();
-        assertThat(url.getPath()).isEqualTo("/bucket/profile/1/a.png");
-        assertThat(url.getQueryParams().getFirst("X-Amz-Expires")).isEqualTo("3600");
+
+        assertThat(url.getPath()).isEqualTo("/bucket/feedback/1/a.png");
+        assertThat(url.getQueryParams().getFirst("X-Amz-Expires")).isEqualTo("600");
+        assertThat(url.getQueryParams().getFirst("X-Amz-SignedHeaders")).isEqualTo("host");
     }
 
     @Test
