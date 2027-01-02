@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +22,7 @@ public class GenerationContext {
     private final JdbcClient jdbc;
     private final ToneService tones;
     private final Clock clock;
+    private final JsonMapper mapper;
 
     private record Store(
             long id,
@@ -28,7 +30,9 @@ public class GenerationContext {
             String category,
             String reward,
             boolean enabled,
-            String contact) {}
+            String contact,
+            String updated,
+            String noticesUpdated) {}
 
     private record Notice(String content, boolean always) {}
 
@@ -37,7 +41,8 @@ public class GenerationContext {
             List<String> always,
             String contact,
             List<String> related,
-            List<String> banned) {}
+            List<String> banned,
+            String settingsHash) {}
 
     @Transactional
     public Context load(long memberId, GenerationInput request) {
@@ -46,7 +51,7 @@ public class GenerationContext {
         var store =
                 jdbc.sql(
                                 """
-                                SELECT id,name,category,reward_policy,notice_enabled,contact FROM store WHERE member_id=?
+                                SELECT id,name,category,reward_policy,notice_enabled,contact,updated_at,notice_updated_at FROM store WHERE member_id=?
                                 """)
                         .param(memberId)
                         .query((r, i) ->
@@ -56,9 +61,11 @@ public class GenerationContext {
                                         r.getString(3),
                                         r.getString(4),
                                         r.getBoolean(5),
-                                        r.getString(6)))
+                                        r.getString(6),
+                                        r.getString(7),
+                                        r.getString(8)))
                         .optional()
-                        .orElse(new Store(0, null, null, null, false, null));
+                        .orElse(new Store(0, null, null, null, false, null, null, null));
         List<String> examples = new ArrayList<>();
         if (tone == Tone.PERSONAL) {
             profile.samples().stream()
@@ -134,7 +141,9 @@ public class GenerationContext {
                 always,
                 store.contact(),
                 related,
-                banned);
+                banned,
+                GenerationInput.digest(
+                        mapper.writeValueAsString(store), mapper.writeValueAsString(profile)));
     }
 
     // 식별자가 잘려서 남지 않도록 전체를 가린 다음 유니코드 문자 단위로 자른다.

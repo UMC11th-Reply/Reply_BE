@@ -72,7 +72,7 @@ record GenerationInput(
         return digest(inputHash(memberId), contextJson);
     }
 
-    private static String digest(Object... fields) {
+    static String digest(Object... fields) {
         try {
             MessageDigest hash = MessageDigest.getInstance("SHA-256");
             for (Object f : fields) {

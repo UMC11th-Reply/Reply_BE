@@ -33,13 +33,13 @@ final class ToneSampleContent {
                             + "|(?U:(?:주문\\s*번호|닉네임)\\s*[:：#]?\\s*)[\\p{L}\\d_.@+-]+"
                             + "|[\\p{L}\\p{M}\\d_.%+-]*@[\\p{L}\\d_.-]+");
     private static final Pattern ADDRESSEE =
-            Pattern.compile("(?<![\\p{L}\\d_])(?!(?:고객|손|사장|어머|아버|부모)님)[\\p{L}\\d_]+님");
+            Pattern.compile("(?<![\\p{L}\\d_])(?!(?:고객|손|사장|어머|아버|부모|따|아드|선생)님)[\\p{L}\\d_]+님");
     // '앞으로 10 번', '서비스로 2개' 같은 일반 문구와 도로명·지번을 구분한다.
     private static final Pattern ADDRESS =
             Pattern.compile(
                     "(?U)(?<![\\p{L}\\d_])(?:[가-힣]+(?:시|군|구|도)\\s+)*"
                             + "(?!앞으로\\s*\\d)[가-힣\\d]+(?:로|길|동)\\s*\\d++(?:-\\d++)?+"
-                            + "(?![%％]|(?:,\\d{3})+\\s*원|\\.\\d+[%％])(?=번지|[층호동]|입니다|으?로|에|[^\\p{L}\\d]|$)[^,\\v]*");
+                            + "(?!\\h*[%％]|(?:,\\d{3})+\\s*원|\\.\\d+\\h*[%％])(?=번지|[층호동]|입니다|으?로|에|[^\\p{L}\\d]|$)[^,\\v]*");
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");
 
     private ToneSampleContent() {}

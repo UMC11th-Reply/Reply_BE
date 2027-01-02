@@ -374,7 +374,10 @@ class GenerationApiTest {
 
     @Test
     void ordinaryRepliesSurviveMasking() {
-        for (String phrase : List.of("두 배로 100% 보답하겠습니다!", "가격은 그대로 9,900원입니다", "어머님과 또 오세요")) {
+        for (String phrase :
+                List.of(
+                        "두 배로 100% 보답하겠습니다!",
+                        "가격은 그대로 9,900원입니다", "어머님과 또 오세요", "따님과 또 오세요", "두 배로 100 % 보답하겠습니다!")) {
             when(model.generate(any()))
                     .thenReturn(
                             new Result(
@@ -454,6 +457,14 @@ class GenerationApiTest {
                                 .type())
                 .isEqualTo(Risk.BANNED_WORD);
         verify(model, times(5)).generate(any());
+        var standard = UUID.randomUUID();
+        service.create(member, standard, create);
+        service.create(member, standard, create);
+        var sample = tones.addSample(member, "세 번째 예시입니다");
+        service.create(member, standard, create);
+        tones.updateSample(member, sample.id(), "변경한 말투 예시입니다");
+        service.create(member, standard, create);
+        verify(model, times(8)).generate(any());
     }
 
     @Test
