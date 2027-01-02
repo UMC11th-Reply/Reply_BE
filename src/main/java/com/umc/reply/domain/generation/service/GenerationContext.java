@@ -1,0 +1,154 @@
+package com.umc.reply.domain.generation.service;
+
+import static com.umc.reply.domain.generation.service.GenerationInput.mask;
+
+import com.umc.reply.domain.generation.enums.Tone;
+import com.umc.reply.domain.generation.exception.ToneErrorCode;
+import com.umc.reply.domain.generation.port.ReplyModel.Input;
+import com.umc.reply.global.exception.BusinessException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+@Service
+@RequiredArgsConstructor
+public class GenerationContext {
+    private static final int EXAMPLE_LIMIT = 400;
+    private final JdbcClient jdbc;
+    private final ToneService tones;
+    private final Clock clock;
+    private final JsonMapper mapper;
+
+    private record Store(
+            long id,
+            String name,
+            String category,
+            String reward,
+            boolean enabled,
+            String contact,
+            String updated,
+            String noticesUpdated) {}
+
+    private record Notice(String content, boolean always) {}
+
+    record Context(
+            Input input,
+            List<String> always,
+            String contact,
+            List<String> related,
+            List<String> banned,
+            String settingsHash) {}
+
+    @Transactional
+    public Context load(long memberId, GenerationInput request) {
+        var profile = tones.get(memberId);
+        Tone tone = request.tone();
+        var store =
+                jdbc.sql(
+                                """
+                                SELECT id,name,category,reward_policy,notice_enabled,contact,updated_at,notice_updated_at FROM store WHERE member_id=?
+                                """)
+                        .param(memberId)
+                        .query((r, i) ->
+                                new Store(
+                                        r.getLong(1),
+                                        r.getString(2),
+                                        r.getString(3),
+                                        r.getString(4),
+                                        r.getBoolean(5),
+                                        r.getString(6),
+                                        r.getString(7),
+                                        r.getString(8)))
+                        .optional()
+                        .orElse(new Store(0, null, null, null, false, null, null, null));
+        List<String> examples = new ArrayList<>();
+        if (tone == Tone.PERSONAL) {
+            profile.samples().stream()
+                    .map(sample -> mask(sample.content()))
+                    .filter(s -> !s.isBlank())
+                    .limit(5)
+                    .forEach(examples::add);
+            if (profile.useAcceptedReplies()) {
+                jdbc
+                        .sql(
+                                "SELECT content FROM reply WHERE store_id=? ORDER BY created_at DESC,id DESC LIMIT 5")
+                        .param(store.id())
+                        .query(String.class)
+                        .list()
+                        .stream()
+                        .map(GenerationInput::mask)
+                        .filter(s -> !s.isBlank())
+                        .map(GenerationContext::limitExample)
+                        .forEach(examples::add);
+            }
+            if (examples.isEmpty()) {
+                throw new BusinessException(ToneErrorCode.PERSONAL_UNAVAILABLE);
+            }
+        }
+        List<String> banned =
+                jdbc.sql("SELECT word FROM store_banned_word WHERE store_id=? ORDER BY id")
+                        .param(store.id())
+                        .query(String.class)
+                        .list();
+        List<String> menus =
+                jdbc
+                        .sql(
+                                "SELECT name FROM store_menu WHERE store_id=? ORDER BY sort_order,id LIMIT 30")
+                        .param(store.id())
+                        .query(String.class)
+                        .list()
+                        .stream()
+                        .map(GenerationInput::mask)
+                        .toList();
+        List<String> always = new ArrayList<>(), related = new ArrayList<>();
+        if (store.enabled()) {
+            jdbc.sql(
+                            """
+                            SELECT content,insertion FROM store_notice WHERE store_id=? AND (pinned OR ? BETWEEN start_date AND end_date)
+                            ORDER BY pinned DESC,sort_order,id
+                            """)
+                    .params(store.id(), LocalDate.now(clock))
+                    .query((r, i) ->
+                            new Notice(r.getString(1), "EVERY_REPLY".equals(r.getString(2))))
+                    .list()
+                    .forEach(n -> {
+                        if (n.always()) always.add(n.content());
+                        else related.add(n.content());
+                    });
+        }
+        return new Context(
+                new Input(
+                        mask(request.review()),
+                        request.rating(),
+                        tone,
+                        request.situation(),
+                        request.causes(),
+                        mask(store.name()),
+                        store.category(),
+                        mask(store.reward()),
+                        menus,
+                        banned.stream()
+                                .map(GenerationInput::mask)
+                                .filter(s -> !s.isBlank())
+                                .toList(),
+                        examples,
+                        related.stream().map(GenerationInput::mask).toList()),
+                always,
+                store.contact(),
+                related,
+                banned,
+                GenerationInput.digest(
+                        mapper.writeValueAsString(store), mapper.writeValueAsString(profile)));
+    }
+
+    // 식별자가 잘려서 남지 않도록 전체를 가린 다음 유니코드 문자 단위로 자른다.
+    private static String limitExample(String content) {
+        if (content.codePointCount(0, content.length()) <= EXAMPLE_LIMIT) return content;
+        return content.substring(0, content.offsetByCodePoints(0, EXAMPLE_LIMIT));
+    }
+}

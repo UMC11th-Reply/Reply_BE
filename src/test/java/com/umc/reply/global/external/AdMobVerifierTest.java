@@ -42,6 +42,7 @@ class AdMobVerifierTest {
     private Instant now = Instant.parse("2026-12-30T03:00:00Z");
     private KeyPair keyPair;
     private HttpServer keyServer;
+    private volatile long publishedKeyId = KEY_ID;
     private volatile int keyServerStatus = 200;
     private AdMobVerifier verifier;
 
@@ -149,7 +150,24 @@ class AdMobVerifierTest {
     }
 
     @Test
-    @DisplayName("공개 키는 24시간 동안 다시 받지 않고, 모르는 키 번호는 1분에 한 번만 다시 받는다")
+    @DisplayName("캐시 직후 교체된 키도 콜백 재전송 중에 한 번만 갱신한다")
+    void rotatedKey() throws Exception {
+        assertThat(verifier.verify(signed(CONTENT, CONTENT))).isPresent();
+        keyPair = newKeyPair();
+        publishedKeyId = KEY_ID + 1;
+        String rotated =
+                signed(CONTENT, CONTENT).replace("key_id=" + KEY_ID, "key_id=" + publishedKeyId);
+        assertThat(verifier.verify(rotated)).isEmpty();
+        for (int i = 0; i < 5; i++) {
+            now = now.plusSeconds(1);
+            if (verifier.verify(rotated).isPresent()) break;
+        }
+        assertThat(verifier.verify(rotated)).isPresent();
+        assertThat(fetchCount).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("공개 키는 24시간 동안 다시 받지 않고, 모르는 키 번호는 3초에 한 번만 다시 받는다")
     void cache() throws Exception {
         String valid = signed(CONTENT, CONTENT);
         String unknownKey = valid.replace("key_id=" + KEY_ID, "key_id=1");
@@ -159,7 +177,7 @@ class AdMobVerifierTest {
         verifier.verify(unknownKey);
         assertThat(fetchCount).hasValue(1);
 
-        now = now.plus(Duration.ofMinutes(1));
+        now = now.plusSeconds(3);
         verifier.verify(unknownKey);
         verifier.verify(unknownKey);
         assertThat(fetchCount).hasValue(2);
@@ -195,7 +213,7 @@ class AdMobVerifierTest {
     private String keysJson() {
         String base64 = Base64.getEncoder().encodeToString(keyPair.getPublic().getEncoded());
         return "{\"keys\":[{\"keyId\":%d,\"pem\":\"-\",\"base64\":\"%s\"}]}"
-                .formatted(KEY_ID, base64);
+                .formatted(publishedKeyId, base64);
     }
 
     private static KeyPair newKeyPair() throws Exception {

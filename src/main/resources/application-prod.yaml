@@ -1,4 +1,10 @@
 # 운영 서버. DB 접속 정보는 환경변수로 주입하고, API 문서는 노출하지 않는다.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true # 관리자 세션 쿠키는 HTTPS로만 보낸다
+
 springdoc:
   api-docs:
     enabled: false
@@ -8,3 +14,8 @@ springdoc:
 logging:
   level:
     root: info
+
+reply:
+  admin:
+    initial-login-id: ${ADMIN_INITIAL_LOGIN_ID:}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>문의 관리 · Reply 관리자</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script type="module" src="/admin/assets/admin.js"></script>
+</head>
+<body class="app" data-page="feedbacks">
+  <header class="sidebar">
+    <a class="brand" href="/admin/">Reply <span>관리자</span></a>
+    <nav aria-label="관리 메뉴">
+      <a href="/admin/pages/feedbacks.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg>문의 관리</a>
+      <a href="/admin/pages/service-notice.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>서비스 공지</a>
+    </nav>
+    <button class="quiet" id="logout">로그아웃</button>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>문의 관리</h1>
+    </div>
+    <p id="message" role="status">문의를 불러오는 중입니다.</p>
+    <section class="empty" id="empty" hidden>
+      <h2>아직 들어온 문의가 없습니다</h2>
+      <p class="muted">회원이 앱에서 문의를 보내면 여기에 표시됩니다.</p>
+    </section>
+    <div id="feedback-panel" hidden>
+      <table aria-label="문의 목록">
+        <thead><tr><th>ID</th><th><button data-sort="UNANSWERED">상태</button></th><th>제목</th><th><button data-sort="TYPE">유형</button></th><th><button data-sort="LATEST">접수일</button></th></tr></thead>
+        <tbody id="feedbacks"></tbody>
+      </table>
+      <div class="pagination">
+        <button class="secondary" id="previous">이전</button>
+        <span id="page-number"></span>
+        <button class="secondary" id="next">다음</button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

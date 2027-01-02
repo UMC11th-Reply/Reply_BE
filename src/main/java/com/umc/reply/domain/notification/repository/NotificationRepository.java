@@ -57,6 +57,19 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             nativeQuery = true)
     List<Notification> takeDuePushes(Instant from, Instant now, int limit);
 
+    @Modifying
+    @Query(
+            value =
+                    """
+                    INSERT INTO notification
+                        (member_id, type, dedup_key, title, description, occurred_at, push_at)
+                    SELECT id, 'SERVICE_NOTICE', :dedupKey, :title, :description, :now, :pushAt
+                    FROM member
+                    """,
+            nativeQuery = true)
+    int insertServiceNotice(
+            String dedupKey, String title, String description, Instant now, Instant pushAt);
+
     @Query(
             """
             select n from Notification n
