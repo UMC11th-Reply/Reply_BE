@@ -68,6 +68,8 @@ class StoreControllerTest {
                     {"rewardPolicy":"가\\u0000"}           | rewardPolicy
                     {"menus":["라떼","가\\u0000"]}         | menus[1]
                     {"bannedWords":["가\\u0000"]}          | bannedWords[0]
+                    {"rewardPolicy":"가\\uD83D"}           | rewardPolicy
+                    {"name":"\\uDE00가"}                   | name
                     """)
     void invalidField(String body, String field) throws Exception {
         mockMvc.perform(patchStore(body))
@@ -78,8 +80,16 @@ class StoreControllerTest {
     }
 
     @ParameterizedTest
-    @DisplayName("없는 업종이나 앱을 보내면 400 응답을 받는다")
-    @ValueSource(strings = {"{\"category\":\"BAKERY\"}", "{\"reviewApps\":[\"INSTAGRAM\"]}"})
+    @DisplayName("없는 업종이나 앱, 숫자를 보내면 400 응답을 받는다")
+    @ValueSource(
+            strings = {
+                "{\"category\":\"BAKERY\"}",
+                "{\"category\":0}",
+                "{\"category\":\"0\"}",
+                "{\"category\":\"\"}",
+                "{\"reviewApps\":[\"INSTAGRAM\"]}",
+                "{\"reviewApps\":[0]}"
+            })
     void unknownEnum(String body) throws Exception {
         mockMvc.perform(patchStore(body))
                 .andExpect(status().isBadRequest())

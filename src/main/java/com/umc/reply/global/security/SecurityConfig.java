@@ -40,20 +40,20 @@ import tools.jackson.databind.json.JsonMapper;
 public class SecurityConfig {
 
     private static final String DEV_TOKEN_PATH = "/api/v1/dev/token";
+    private static final String AD_CALLBACK_PATH = "/api/v1/ads/rewards/callback";
     private static final String SOCIAL_LOGIN_PATH = "/api/v1/auth/social-login";
     private static final String REISSUE_PATH = "/api/v1/auth/token/reissue";
     private static final Set<String> TOKEN_PATHS =
             Set.of(DEV_TOKEN_PATH, SOCIAL_LOGIN_PATH, REISSUE_PATH);
-    private static final String AD_CALLBACK_PATH = "/api/v1/ads/rewards/callback";
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
         "/swagger-ui.html",
         "/swagger-ui/**",
         "/v3/api-docs/**",
         DEV_TOKEN_PATH,
+        AD_CALLBACK_PATH,
         SOCIAL_LOGIN_PATH,
-        REISSUE_PATH,
-        AD_CALLBACK_PATH
+        REISSUE_PATH
     };
 
     private final JsonMapper jsonMapper;
