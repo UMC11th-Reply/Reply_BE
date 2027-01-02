@@ -33,6 +33,10 @@ springdoc:
     persist-authorization: false
 
 reply:
+  storage:
+    # 문의 사진을 올릴 S3 버킷. 접근 키는 설정에 두지 않고 AWS SDK가 환경변수나 서버의 IAM 역할에서 찾는다.
+    bucket: ${STORAGE_BUCKET:}
+    region: ${STORAGE_REGION:ap-northeast-2}
   jwt:
     secret: ${JWT_SECRET}
   social:

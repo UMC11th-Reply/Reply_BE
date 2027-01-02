@@ -95,6 +95,43 @@ class ToneControllerTest {
     }
 
     @Test
+    void patchSampleUsesPrincipalAndReturnsEditedSample() throws Exception {
+        when(service.updateSample(7, 3, "감사합니다")).thenReturn(new ToneSampleResponse(3, "감사합니다"));
+        mvc.perform(
+                        patch(BASE + "/samples/3")
+                                .param("memberId", "2")
+                                .with(user("7"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"감사합니다\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(3))
+                .andExpect(jsonPath("$.data.content").value("감사합니다"));
+    }
+
+    @Test
+    void patchSampleRejectsInvalidInputBeforeCallingService() throws Exception {
+        mvc.perform(
+                        patch(BASE + "/samples/3")
+                                .with(user("7"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON_INVALID_INPUT"));
+        mvc.perform(
+                        patch(BASE + "/samples/0")
+                                .with(user("7"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"감사합니다\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        patch(BASE + "/samples/3")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"감사합니다\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void createAndDeleteSample() throws Exception {
         when(service.addSample(7, "고맙습니다")).thenReturn(new ToneSampleResponse(3, "고맙습니다"));
         mvc.perform(

@@ -21,6 +21,9 @@ class ToneSampleContentTest {
             strings = {
                 "   ",
                 "010-0000-0000",
+                "연락처: 010 - 1234 - 5678",
+                "(010) 1234-5678",
+                "010\n1234\n5678",
                 "닉네임: 예시123",
                 "닉네임:\n예시123",
                 "주문번호\nAB-123",
@@ -31,6 +34,7 @@ class ToneSampleContentTest {
                 "서울시 예시구 예시님로 123 감사합니다",
                 "연락처 010 0000 0000",
                 "owner@예시로123.com",
+                "홍길동@example.com",
                 "owner@example.com"
             })
     void rejectsBlankOrOnlyPersonalInformation(String content) {
@@ -65,10 +69,26 @@ class ToneSampleContentTest {
                 "예시로12길 34-5 101동 203호",
                 "예시동 12번지",
                 "예시길 23에 위치합니다.",
-                "주소: 예시로 17"
+                "주소: 예시로 17",
+                "주소\n: 서울시 예시구 예시로 123",
+                "주소\r\n： 서울시 예시구 예시로 123"
             })
     void removesAddressButKeepsFollowingSentence(String address) {
         assertThat(ToneSampleContent.clean(address + "\n감사합니다!")).isEqualTo("감사합니다!");
+    }
+
+    @Test
+    void removesPhoneAcrossLinesAndKeepsTheCleanedTextStable() {
+        String content = ToneSampleContent.clean("안녕하세요 010\n1234\n5678 감사합니다!");
+        assertThat(content).isEqualTo("안녕하세요 감사합니다!");
+        assertThat(ToneSampleContent.clean(content)).isEqualTo(content);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"닉네임: (010)1234-5678", "주문 번호# 010 - 1234 - 5678", "닉네임:\n(02)123-4567"})
+    void removesTheLabelWithPhoneWithoutConsumingNextSentence(String identifier) {
+        assertThat(ToneSampleContent.clean(identifier + "\n감사합니다")).isEqualTo("감사합니다");
     }
 
     @Test
@@ -77,7 +97,15 @@ class ToneSampleContentTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"owner@예시로123.com", "닉네임: 홍길동123", "주문번호: 예시로123"})
+    @ValueSource(
+            strings = {
+                "owner@예시로123.com",
+                "홍길동@example.com",
+                "닉네임: 홍길동123",
+                "닉네임:\u00a0예시123",
+                "주문\u2003번호:\u202fABC",
+                "주문번호: 예시로123"
+            })
     void removesIdentifiersContainingAddressLikeText(String identifier) {
         assertThat(ToneSampleContent.clean(identifier + " 감사합니다!")).isEqualTo("감사합니다!");
     }

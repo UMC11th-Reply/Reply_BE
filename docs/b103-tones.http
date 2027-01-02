@@ -1,0 +1,109 @@
+# IntelliJ HTTP Client · B103 전용 로컬 서버. 위에서부터 실행하세요.
+# 시작 조건: 회원 1의 직접 예시 19개, 그중 하나가 "늘 고맙습니다!" (b103-tones.md 참고)
+# 3·6·7번은 409가 정상입니다. 8번은 이번에 추가한 예시만 삭제합니다.
+@base = http://127.0.0.1:8081/api/v1
+
+### 1. 테스트 회원 로그인
+# @no-log
+POST {{base}}/dev/token
+Content-Type: application/json
+
+{"memberId":1}
+
+> {%
+    client.global.clear("b103Token");
+    client.global.clear("b103SampleId");
+    client.test("로그인 성공", function () {
+        client.assert(response.status === 200 && !!response.body.data.accessToken);
+        client.global.set("b103Token", response.body.data.accessToken);
+    });
+%}
+
+### 2. 시작 상태 확인 (19개)
+GET {{base}}/tones/me
+Authorization: Bearer {{b103Token}}
+
+> {%
+    client.test("연습용 예시 19개", function () {
+        client.assert(response.status === 200 && response.body.data.samples.length === 19);
+        client.assert(response.body.data.samples.some(s => s.content === "늘 고맙습니다!"));
+    });
+%}
+
+### 3. 중복 등록 거절 (409) — 공백을 정리하면 기존 예시와 같아집니다.
+POST {{base}}/tones/me/samples
+Authorization: Bearer {{b103Token}}
+Content-Type: application/json
+
+{"content":"늘   고맙습니다!"}
+
+> {%
+    client.test("중복 등록 거절", function () {
+        client.assert(response.status === 409 && response.body.code === "TONE_SAMPLE_DUPLICATE");
+    });
+%}
+
+### 4. 20번째 예시 등록 (201) — 응답에서 수정할 ID를 저장합니다.
+POST {{base}}/tones/me/samples
+Authorization: Bearer {{b103Token}}
+Content-Type: application/json
+
+{"content":"또 찾아주세요!"}
+
+> {%
+    client.test("20번째 등록", function () {
+        client.assert(response.status === 201 && response.body.data.id > 0);
+        client.global.set("b103SampleId", String(response.body.data.id));
+    });
+%}
+
+### 5. 20개여도 수정 성공 (200) — 같은 요청을 반복해도 성공합니다.
+PATCH {{base}}/tones/me/samples/{{b103SampleId}}
+Authorization: Bearer {{b103Token}}
+Content-Type: application/json
+
+{"content":"예시님  다음에도  맛있게 준비할게요!"}
+
+> {%
+    client.test("기존 ID 유지, 호칭과 공백 정리", function () {
+        client.assert(response.status === 200 && String(response.body.data.id) === client.global.get("b103SampleId"));
+        client.assert(response.body.data.content === "다음에도 맛있게 준비할게요!");
+    });
+%}
+
+### 6. 다른 예시와 같은 내용으로 수정 거절 (409)
+PATCH {{base}}/tones/me/samples/{{b103SampleId}}
+Authorization: Bearer {{b103Token}}
+Content-Type: application/json
+
+{"content":"늘 고맙습니다!"}
+
+> {%
+    client.test("중복 수정 거절", function () {
+        client.assert(response.status === 409 && response.body.code === "TONE_SAMPLE_DUPLICATE");
+    });
+%}
+
+### 7. 21번째 등록 거절 (409)
+POST {{base}}/tones/me/samples
+Authorization: Bearer {{b103Token}}
+Content-Type: application/json
+
+{"content":"한 개 더 추가할게요!"}
+
+> {%
+    client.test("20개 한도 적용", function () {
+        client.assert(response.status === 409 && response.body.code === "TONE_SAMPLE_LIMIT_EXCEEDED");
+    });
+%}
+
+### 8. 4번에서 등록한 예시 삭제 (200) — 2번으로 19개인지 다시 확인할 수 있습니다.
+DELETE {{base}}/tones/me/samples/{{b103SampleId}}
+Authorization: Bearer {{b103Token}}
+
+> {%
+    client.test("테스트 예시 삭제", function () {
+        client.assert(response.status === 200 && response.body.success === true);
+        client.global.clear("b103SampleId");
+    });
+%}
