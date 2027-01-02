@@ -56,4 +56,10 @@ public class Feedback {
     private Instant answeredAt;
 
     private Instant createdAt;
+
+    public void answer(String answer, Instant answeredAt) {
+        this.answer = answer;
+        this.answeredAt = answeredAt;
+        this.status = FeedbackStatus.ANSWERED;
+    }
 }
