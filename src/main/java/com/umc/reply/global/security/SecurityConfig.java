@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
@@ -40,13 +41,19 @@ public class SecurityConfig {
 
     private static final String DEV_TOKEN_PATH = "/api/v1/dev/token";
     private static final String AD_CALLBACK_PATH = "/api/v1/ads/rewards/callback";
+    private static final String SOCIAL_LOGIN_PATH = "/api/v1/auth/social-login";
+    private static final String REISSUE_PATH = "/api/v1/auth/token/reissue";
+    private static final Set<String> TOKEN_PATHS =
+            Set.of(DEV_TOKEN_PATH, SOCIAL_LOGIN_PATH, REISSUE_PATH);
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
         "/swagger-ui.html",
         "/swagger-ui/**",
         "/v3/api-docs/**",
         DEV_TOKEN_PATH,
-        AD_CALLBACK_PATH
+        AD_CALLBACK_PATH,
+        SOCIAL_LOGIN_PATH,
+        REISSUE_PATH
     };
 
     private final JsonMapper jsonMapper;
@@ -125,11 +132,11 @@ public class SecurityConfig {
         return expired ? AuthErrorCode.TOKEN_EXPIRED : CommonErrorCode.UNAUTHORIZED;
     }
 
-    /** 개발용 토큰을 받을 때는 만료된 토큰이 붙어 있어도 무시한다. */
+    /** 토큰을 새로 받는 요청에는 만료된 토큰이 붙어 있어도 무시한다. */
     private BearerTokenResolver bearerTokenResolver() {
         BearerTokenResolver resolver = new DefaultBearerTokenResolver();
         return request ->
-                DEV_TOKEN_PATH.equals(request.getRequestURI()) ? null : resolver.resolve(request);
+                TOKEN_PATHS.contains(request.getRequestURI()) ? null : resolver.resolve(request);
     }
 
     private void write(HttpServletResponse response, ErrorCode errorCode) throws IOException {
