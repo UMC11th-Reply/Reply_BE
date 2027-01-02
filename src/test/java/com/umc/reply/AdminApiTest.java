@@ -196,7 +196,7 @@ class AdminApiTest {
     }
 
     @Test
-    @DisplayName("공지를 등록하면 가입한 회원이 받고 보낸 공지 목록에 보인다")
+    @DisplayName("공지를 등록하면 가입한 회원이 바로 푸시할 알림으로 받고 보낸 공지 목록에 보인다")
     void notice() throws Exception {
         // given
         String title = "공지 " + UUID.randomUUID();
@@ -215,7 +215,8 @@ class AdminApiTest {
         int recipients = JsonPath.read(body, "$.data.recipients");
         assertThat(recipients).isEqualTo(members.size());
         assertThat(
-                        jdbc.sql("SELECT member_id FROM notification WHERE title = ?")
+                        jdbc.sql(
+                                        "SELECT member_id FROM notification WHERE title = ? AND push_at = occurred_at")
                                 .param(title)
                                 .query(Long.class)
                                 .list())

@@ -51,6 +51,7 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `STORAGE_BUCKET` | 문의 사진을 올리는 S3 버킷. 비어 있으면 사진 첨부만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` 권한이 필요합니다 |
+| `FCM_CREDENTIALS` | 푸시를 보내는 Firebase 서비스 계정 키(JSON). 파일이면 `file:/경로/키.json`, 값으로 넣으면 `base64:인코딩한 값`으로 적습니다. 비어 있으면 푸시를 보내지 않습니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
 | `ADMIN_INITIAL_LOGIN_ID` | 초기 관리자 아이디. 관리자 계정이 없는 DB에서만 사용합니다 |
 | `ADMIN_INITIAL_PASSWORD` | 초기 관리자 임시 비밀번호. 초기 계정을 만들 때 두 값을 함께 설정합니다 |
