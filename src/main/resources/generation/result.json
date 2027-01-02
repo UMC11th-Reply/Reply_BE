@@ -195,6 +195,29 @@
         "warnings"
       ],
       "additionalProperties": false
+    },
+    "polishedAnswer": {
+      "type": "object",
+      "properties": {
+        "situation": {
+          "type": "string",
+          "enum": [
+            "PRAISE",
+            "COMPLAINT",
+            "SEVERE",
+            "REQUEST",
+            "MALICIOUS"
+          ]
+        },
+        "first": {
+          "$ref": "#/$defs/singleDraft"
+        }
+      },
+      "required": [
+        "situation",
+        "first"
+      ],
+      "additionalProperties": false
     }
   }
 }

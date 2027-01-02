@@ -48,6 +48,7 @@ public interface ReplyModel {
 
     record Input(
             String review,
+            String text,
             Integer rating,
             Tone tone,
             Situation situation,

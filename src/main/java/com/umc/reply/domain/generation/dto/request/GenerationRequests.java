@@ -26,6 +26,21 @@ public final class GenerationRequests {
             Situation situation,
             @Size(max = 2) List<@NotNull Cause> causes) {}
 
+    public record Polish(
+            @NotBlank String text,
+            String review,
+            @Positive @JsonDeserialize(using = GenerationId.class) Long generationId) {}
+
+    // 소수점 이하를 버리면 다른 생성 건에 연결될 수 있다.
+    static final class GenerationId extends ValueDeserializer<Long> {
+        @Override
+        public Long deserialize(JsonParser parser, DeserializationContext context) {
+            if (!parser.hasToken(JsonToken.VALUE_NUMBER_INT))
+                return context.reportInputMismatch(Long.class, "생성 ID는 양의 정수여야 합니다.");
+            return parser.getLongValue();
+        }
+    }
+
     // 숫자 3.5가 정수 3으로 자동 변환되지 않도록 두 요청의 별점에만 적용한다.
     static final class StarRating extends ValueDeserializer<Integer> {
         @Override

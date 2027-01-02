@@ -18,6 +18,8 @@ import com.umc.reply.global.exception.BusinessException;
 import java.text.Normalizer;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -193,6 +195,17 @@ class GenerationApiTest {
     void reuseAndRegenerateChargeOnce() {
         long id = service.create(member, key, create).generationId();
         assertThat(service.create(member, key, create).generationId()).isEqualTo(id);
+        var polished = service.polish(member, UUID.randomUUID(), new Polish("감사드려요", REVIEW, id));
+        assertThat(polished.generationId()).isEqualTo(id);
+        assertThat(polished.remainingCount()).isEqualTo(29);
+        var retry = service.polish(member, UUID.randomUUID(), new Polish("감사드려요", REVIEW, id));
+        assertThat(retry).isEqualTo(polished);
+        verify(model, times(2)).generate(any());
+        assertThatThrownBy(() ->
+                        service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, id)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
         assertThat(
                         service.regenerate(
                                         member,
@@ -370,6 +383,159 @@ class GenerationApiTest {
             assertThat(output.candidates().getLast().content()).contains("가게로 문의");
             assertThat(output.remainingCount()).isEqualTo(29);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {50, 51})
+    void polishSendsTheFullTextForToolbarOrCard(int length) throws Exception {
+        String content = "감사 " + "가".repeat(length - 3);
+        when(model.generate(any()))
+                .thenReturn(
+                        new Result(
+                                null,
+                                false,
+                                List.of(),
+                                List.of(),
+                                List.of(new Draft(null, content, List.of())),
+                                List.of()));
+        mvc.perform(
+                        post(URL + "/polish")
+                                .with(jwt().jwt(j -> j.subject("" + member)))
+                                .header("Idempotency-Key", key)
+                                .contentType("application/json")
+                                .content("{\"text\":\"찾아주셔서 감사합니다\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").value(content))
+                .andExpect(jsonPath("$.data.causes").isEmpty())
+                .andExpect(jsonPath("$.data.urgent").value(false))
+                .andExpect(jsonPath("$.data.remainingCount").value(29));
+        verify(model)
+                .generate(
+                        argThat(i ->
+                                i.tone() == Tone.POLITE
+                                        && i.review() == null
+                                        && i.examples().isEmpty()));
+    }
+
+    @Test
+    void polishWithReviewTiesRetryToOriginalDraftWithoutChangingMonthlyUsage() {
+        String text = "감사해요 (010) 1234-5678";
+        var initial = new Polish(text, REVIEW, null);
+        var first = service.polish(member, key, initial);
+        long id = first.generationId();
+        assertThat(service.polish(member, key, initial)).isEqualTo(first);
+        assertThat(service.polish(member, UUID.randomUUID(), initial).content())
+                .isEqualTo(first.content());
+        var retry = service.polish(member, UUID.randomUUID(), new Polish(text, REVIEW, id));
+        assertThat(retry.generationId()).isEqualTo(id);
+        assertThatThrownBy(() ->
+                        service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, id)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
+        verify(model).generate(argThat(i -> i.text().equals("감사해요")));
+        verify(model).generate(any());
+        var fresh = service.polish(member, UUID.randomUUID(), new Polish("다른 초안", REVIEW, null));
+        verify(model, times(2)).generate(any());
+        assertThat(fresh.generationId()).isNotEqualTo(id);
+        assertThat(fresh.remainingCount()).isEqualTo(29);
+    }
+
+    @Test
+    void polishFirstWithAndWithoutReview() {
+        assertThat(service.polish(member, key, new Polish("감사함", REVIEW, null)).situation())
+                .isEqualTo(Situation.PRAISE);
+        assertThat(service.create(member, UUID.randomUUID(), create).remainingCount())
+                .isEqualTo(29);
+        when(model.generate(any()))
+                .thenReturn(
+                        new Result(
+                                null, false, List.of(), List.of(), praise.candidates(), List.of()));
+        var first = service.polish(member, UUID.randomUUID(), new Polish("고마움", null, null));
+        assertThat(first.remainingCount()).isEqualTo(28);
+        assertThatThrownBy(() -> service.polish(member, key, new Polish("다른 초안", REVIEW, null)))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.DUPLICATE));
+        assertThat(
+                        service.polish(
+                                        member,
+                                        UUID.randomUUID(),
+                                        new Polish("고마움", null, first.generationId()))
+                                .remainingCount())
+                .isEqualTo(28);
+        assertThatThrownBy(() ->
+                        service.polish(
+                                member,
+                                UUID.randomUUID(),
+                                new Polish("다른 초안", null, first.generationId())))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(GenerationErrorCode.MISMATCH));
+        assertThat(count()).isEqualTo(28);
+        verify(model, times(3)).generate(any());
+    }
+
+    @Test
+    void polishHonorsPersonalToneAndDoesNotAttachNotices() {
+        long store =
+                jdbc.sql("INSERT INTO store(member_id,notice_enabled) VALUES (?,true) RETURNING id")
+                        .param(member)
+                        .query(Long.class)
+                        .single();
+        jdbc.sql(
+                        "INSERT INTO store_notice(store_id,content,insertion,pinned,sort_order) VALUES (?, '월요일 휴무','EVERY_REPLY',true,1)")
+                .param(store)
+                .update();
+        jdbc.sql(
+                        "INSERT INTO tone_profile(member_id,selected_tone,use_accepted_replies) VALUES (?, 'PERSONAL',false)")
+                .param(member)
+                .update();
+        jdbc.sql("INSERT INTO tone_sample(member_id,content) VALUES (?, '철수님 늘 고맙습니다!')")
+                .param(member)
+                .update();
+        var polish = new Polish("어머님과 또 오세요. 두 배로 100% 보답하겠습니다!", REVIEW, null);
+        var result = service.polish(member, key, polish);
+        assertThat(service.polish(member, key, polish)).isEqualTo(result);
+        verify(model)
+                .generate(
+                        argThat(i ->
+                                i.tone() == Tone.PERSONAL
+                                        && i.text().equals(polish.text())
+                                        && i.examples().equals(List.of("늘 고맙습니다!"))
+                                        && i.relatedNotices().isEmpty()));
+        assertThat(result.content()).isEqualTo("고맙습니다!");
+        jdbc.sql("UPDATE store_notice SET content='화요일 휴무' WHERE store_id=?").param(store).update();
+        assertThat(service.polish(member, key, polish).content()).isEqualTo("고맙습니다!");
+        verify(model, times(2)).generate(any());
+    }
+
+    @Test
+    void fractionalIdCannotSelectAnotherGeneration() throws Exception {
+        mvc.perform(
+                        post(URL + "/polish")
+                                .with(jwt().jwt(j -> j.subject("" + member)))
+                                .header("Idempotency-Key", key)
+                                .contentType("application/json")
+                                .content("{\"text\":\"고마워요\",\"generationId\":1.5}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(model);
+    }
+
+    @Test
+    void blankPolishDoesNotCallModelAndTimeoutRefunds() throws Exception {
+        mvc.perform(
+                        post(URL + "/polish")
+                                .with(jwt().jwt(j -> j.subject("" + member)))
+                                .header("Idempotency-Key", key)
+                                .contentType("application/json")
+                                .content("{\"text\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(model);
+        when(model.generate(any())).thenThrow(new BusinessException(GenerationErrorCode.TIMEOUT));
+        assertThatThrownBy(() -> service.polish(member, key, new Polish("정말 고마움", null, null)))
+                .isInstanceOf(BusinessException.class);
+        assertThat(count()).isEqualTo(30);
     }
 
     @Test

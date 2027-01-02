@@ -48,6 +48,10 @@ public class GenerationContext {
     public Context load(long memberId, GenerationInput request) {
         var profile = tones.get(memberId);
         Tone tone = request.tone();
+        if (request.polishing()) {
+            // 별도 말투 칩 없이 정중하게 변환한다. 내 말투를 선택한 경우에만 예시를 참조한다.
+            tone = profile.selectedTone() == Tone.PERSONAL ? Tone.PERSONAL : Tone.POLITE;
+        }
         var store =
                 jdbc.sql(
                                 """
@@ -87,7 +91,9 @@ public class GenerationContext {
                         .forEach(examples::add);
             }
             if (examples.isEmpty()) {
-                throw new BusinessException(ToneErrorCode.PERSONAL_UNAVAILABLE);
+                if (!request.polishing())
+                    throw new BusinessException(ToneErrorCode.PERSONAL_UNAVAILABLE);
+                tone = Tone.POLITE;
             }
         }
         List<String> banned =
@@ -121,29 +127,39 @@ public class GenerationContext {
                         else related.add(n.content());
                     });
         }
+        // 변환할 때도 설정 변경은 감지하되 공지·메뉴를 모델에 전달하거나 결과에 붙이지 않는다.
+        String settingsHash =
+                GenerationInput.digest(
+                        mapper.writeValueAsString(store),
+                        mapper.writeValueAsString(profile),
+                        request.polishing()
+                                ? mapper.writeValueAsString(List.of(menus, always, related))
+                                : null);
         return new Context(
                 new Input(
                         mask(request.review()),
+                        mask(request.text()),
                         request.rating(),
                         tone,
                         request.situation(),
                         request.causes(),
-                        mask(store.name()),
-                        store.category(),
-                        mask(store.reward()),
-                        menus,
+                        request.polishing() ? null : mask(store.name()),
+                        request.polishing() ? null : store.category(),
+                        request.polishing() ? null : mask(store.reward()),
+                        request.polishing() ? List.of() : menus,
                         banned.stream()
                                 .map(GenerationInput::mask)
                                 .filter(s -> !s.isBlank())
                                 .toList(),
                         examples,
-                        related.stream().map(GenerationInput::mask).toList()),
-                always,
-                store.contact(),
-                related,
+                        request.polishing()
+                                ? List.of()
+                                : related.stream().map(GenerationInput::mask).toList()),
+                request.polishing() ? List.of() : always,
+                request.polishing() ? null : store.contact(),
+                request.polishing() ? List.of() : related,
                 banned,
-                GenerationInput.digest(
-                        mapper.writeValueAsString(store), mapper.writeValueAsString(profile)));
+                settingsHash);
     }
 
     // 식별자가 잘려서 남지 않도록 전체를 가린 다음 유니코드 문자 단위로 자른다.

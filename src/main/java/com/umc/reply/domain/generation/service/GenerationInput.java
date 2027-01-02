@@ -19,6 +19,7 @@ record GenerationInput(
         UUID key,
         Long source,
         String review,
+        String text,
         Integer rating,
         Tone tone,
         Situation situation,
@@ -34,11 +35,17 @@ record GenerationInput(
                         && (causes.size() > 2
                                 || causes.stream().distinct().count() != causes.size())))
             throw invalid();
-        if (review == null || tone == null) throw invalid();
-        review = normalize(review, 1000);
-        if (review.codePointCount(0, review.length()) < 5) throw invalid();
-        if (!LETTER.matcher(mask(review)).find())
-            throw new BusinessException(GenerationErrorCode.NOT_REVIEW);
+        if (review != null) {
+            review = normalize(review, 1000);
+            if (review.codePointCount(0, review.length()) < 5) throw invalid();
+            if (!LETTER.matcher(mask(review)).find())
+                throw new BusinessException(GenerationErrorCode.NOT_REVIEW);
+        }
+        if (text != null) {
+            text = normalize(text, 2000);
+            if (mask(text).isBlank()) throw invalid();
+        }
+        if (text == null && (review == null || tone == null)) throw invalid();
     }
 
     private static String normalize(String raw, int max) {
@@ -59,17 +66,36 @@ record GenerationInput(
         return new BusinessException(CommonErrorCode.INVALID_INPUT);
     }
 
-    // 같은 회원의 같은 리뷰는 별점과 말투를 바꿔도 동일하게 판정한다.
+    boolean polishing() {
+        return text != null;
+    }
+
+    // 월별 중복 판정은 회원별로 정규화한 고객 리뷰를 사용한다. 독립 다듬기는 구분한다.
     String inputHash(long memberId) {
-        return digest(memberId, "REVIEW", review);
+        return review != null
+                ? digest(memberId, "REVIEW", review)
+                : digest(memberId, "POLISH", text);
     }
 
     String requestHash(long memberId) {
-        return digest(memberId, "REVIEW", review, rating, tone);
+        return requestHash(memberId, source);
+    }
+
+    // 최초 변환에는 generationId가 없으므로 같은 조건으로 원래 초안과 리뷰를 비교한다.
+    String originalPolishHash(long memberId) {
+        return requestHash(memberId, null);
+    }
+
+    private String requestHash(long memberId, Long generationId) {
+        return polishing()
+                ? digest(memberId, "POLISH", generationId, review, text)
+                : digest(memberId, "REVIEW", review, rating, tone);
     }
 
     String cacheHash(long memberId, String contextJson) {
-        return digest(inputHash(memberId), contextJson);
+        // 같은 초안의 최초 변환과 다시 변환은 생성 ID에 관계없이 공유한다.
+        return digest(
+                polishing() ? originalPolishHash(memberId) : inputHash(memberId), contextJson);
     }
 
     static String digest(Object... fields) {

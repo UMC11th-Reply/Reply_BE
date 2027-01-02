@@ -27,7 +27,8 @@ public class GenerationLedger {
 
     private record Original(long id, String hash) {}
 
-    private record Entry(String type, String status, String hash, UUID token) {}
+    private record Entry(
+            String type, String status, String hash, UUID token, String originalRequestHash) {}
 
     @Transactional
     public Started begin(long memberId, GenerationInput input, GenerationContext.Context context) {
@@ -55,16 +56,25 @@ public class GenerationLedger {
                     jdbc.sql(
                                     """
                                     INSERT INTO generation (member_id,request_key,type,status,input_hash)
-                                    VALUES (?,?,'REVIEW','REQUESTED',?) RETURNING id
+                                    VALUES (?,?,?,'REQUESTED',?) RETURNING id
                                     """)
-                            .params(memberId, input.key(), input.inputHash(memberId))
+                            .params(
+                                    memberId,
+                                    input.key(),
+                                    input.polishing() ? "POLISH" : "REVIEW",
+                                    input.inputHash(memberId))
                             .query(Long.class)
                             .single();
         }
         Entry entry =
                 jdbc.sql(
                                 """
-                                SELECT type,status,input_hash,attempt_id FROM generation WHERE id=? AND member_id=? FOR UPDATE
+                                SELECT g.type, g.status, g.input_hash, g.attempt_id, first_request.request_hash
+                                FROM generation g
+                                LEFT JOIN generation_request first_request
+                                  ON first_request.member_id = g.member_id AND first_request.request_key = g.request_key
+                                 AND first_request.generation_id = g.id
+                                WHERE g.id=? AND g.member_id=? FOR UPDATE OF g
                                 """)
                         .params(id, memberId)
                         .query((r, i) ->
@@ -72,14 +82,24 @@ public class GenerationLedger {
                                         r.getString(1),
                                         r.getString(2),
                                         r.getString(3),
-                                        r.getObject(4, UUID.class)))
+                                        r.getObject(4, UUID.class),
+                                        r.getString(5)))
                         .optional()
                         .orElseThrow(() -> new BusinessException(NOT_FOUND));
         if (entry.token() != null) throw new BusinessException(IN_PROGRESS);
         boolean paidAttempt = !"SUCCEEDED".equals(entry.status());
         if (input.source() != null) {
             if (paidAttempt) throw new BusinessException(NOT_FOUND);
-            if (!entry.hash().equals(input.inputHash(memberId)) || !entry.type().equals("REVIEW"))
+            if (!entry.hash().equals(input.inputHash(memberId)))
+                throw new BusinessException(MISMATCH);
+            if (entry.type().equals("REVIEW")
+                    && input.polishing()
+                    && hasDifferentDraft(memberId, id, input.requestHash(memberId)))
+                throw new BusinessException(MISMATCH);
+            if (entry.type().equals("POLISH")
+                    && (!input.polishing()
+                            || !input.originalPolishHash(memberId)
+                                    .equals(entry.originalRequestHash())))
                 throw new BusinessException(MISMATCH);
         }
         if (existing == null && input.key() != null) {
@@ -99,6 +119,23 @@ public class GenerationLedger {
                 .update();
         if (paidAttempt) charges.reserve(memberId, id);
         return new Started(new Attempt(id, token, memberId, paidAttempt), cached);
+    }
+
+    // REVIEW에서 최초 생성 키 외에 키를 기록하는 요청은 다듬기뿐이다. 재생성에는 키가 없다.
+    // 회원과 생성 행을 잠근 상태에서 첫 다듬기 요청의 해시(생성 ID, 리뷰, 초안)를 재사용한다.
+    private boolean hasDifferentDraft(long memberId, long id, String requestHash) {
+        return jdbc.sql(
+                        """
+                        SELECT EXISTS (
+                            SELECT 1 FROM generation_request r
+                            JOIN generation g ON g.id = r.generation_id
+                            WHERE r.member_id = ? AND r.generation_id = ?
+                              AND r.request_key <> g.request_key AND r.request_hash <> ?
+                        )
+                        """)
+                .params(memberId, id, requestHash)
+                .query(Boolean.class)
+                .single();
     }
 
     static void checkDeadline(long started) {

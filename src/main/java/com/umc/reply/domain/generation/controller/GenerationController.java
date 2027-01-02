@@ -40,4 +40,16 @@ public class GenerationController {
             @Valid @RequestBody Regenerate body) {
         return ApiResponse.ok(service.regenerate(memberId, generationId, body));
     }
+
+    @PostMapping("/polish")
+    @Operation(
+            summary = "AI 자동 변환 · 사장님 답글 다듬기",
+            description =
+                    "사장님 초안을 정중한 답글 한 개로 바꿉니다. 키보드는 결과를 누를 때만 원문을 교체합니다. ↻는 원래 초안과 직전 generationId를 전송합니다.")
+    public ApiResponse<Polished> polish(
+            @LoginMemberId long memberId,
+            @RequestHeader("Idempotency-Key") UUID key,
+            @Valid @RequestBody Polish body) {
+        return ApiResponse.ok(service.polish(memberId, key, body));
+    }
 }
