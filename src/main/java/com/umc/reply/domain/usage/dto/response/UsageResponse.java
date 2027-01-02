@@ -1,7 +1,6 @@
 package com.umc.reply.domain.usage.dto.response;
 
-import com.umc.reply.domain.usage.entity.MonthlyUsage;
-import com.umc.reply.domain.usage.repository.DailyUsageCount;
+import com.umc.reply.domain.usage.repository.UsageByDate;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -18,15 +17,18 @@ public record UsageResponse(
 
     public record DailyCount(LocalDate date, int count) {}
 
-    public static UsageResponse of(MonthlyUsage usage, List<DailyUsageCount> dailyCounts) {
+    /** usage에는 이번 달 횟수가 줄마다 똑같이 들어 있고, 비어 있지 않다. */
+    public static UsageResponse of(YearMonth month, List<UsageByDate> usage) {
+        UsageByDate first = usage.getFirst();
         return new UsageResponse(
-                usage.getYearMonth(),
-                usage.getBaseCount(),
-                usage.getAdCount(),
-                usage.getUsedCount(),
-                usage.getRemainingCount(),
-                YearMonth.parse(usage.getYearMonth()).plusMonths(1).atDay(1),
-                dailyCounts.stream()
+                month.toString(),
+                first.getBaseCount(),
+                first.getAdCount(),
+                first.getUsedCount(),
+                first.getBaseCount() + first.getAdCount() - first.getUsedCount(),
+                month.plusMonths(1).atDay(1),
+                usage.stream()
+                        .filter(daily -> daily.getDate() != null)
                         .map(daily -> new DailyCount(daily.getDate(), daily.getCount()))
                         .toList());
     }
