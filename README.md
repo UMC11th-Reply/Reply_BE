@@ -48,13 +48,16 @@ Controller에서는 `@LoginMemberId long memberId`로 로그인한 회원 번호
 | `DB_URL` | 예: `jdbc:postgresql://호스트:5432/reply` |
 | `DB_USERNAME` | DB 사용자 |
 | `DB_PASSWORD` | DB 비밀번호 |
-| `STORAGE_BUCKET` | 문의 사진을 올리는 S3 버킷. 비어 있으면 사진 첨부만 실패합니다 |
+| `STORAGE_BUCKET` | 문의·프로필 사진을 올리는 S3 버킷. 비어 있으면 사진 기능만 실패합니다 |
 | `STORAGE_REGION` | 버킷의 리전. 기본값 `ap-northeast-2` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` 권한이 필요합니다 |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 버킷 접근 키. 서버에 IAM 역할을 붙이면 넣지 않습니다. 키나 역할에 `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:ListBucket` 권한이 필요합니다 |
 | `FCM_CREDENTIALS` | 푸시를 보내는 Firebase 서비스 계정 키(JSON). 파일이면 `file:/경로/키.json`, 값으로 넣으면 `base64:인코딩한 값`으로 적습니다. 비어 있으면 푸시를 보내지 않습니다 |
 | `JWT_SECRET` | accessToken 서명 키. 32바이트 이상의 임의 값이며 서버마다 다르게 만듭니다 |
+| `ADMIN_INITIAL_LOGIN_ID` | 초기 관리자 아이디. 관리자 계정이 없는 DB에서만 사용합니다 |
+| `ADMIN_INITIAL_PASSWORD` | 초기 관리자 임시 비밀번호. 초기 계정을 만들 때 두 값을 함께 설정합니다 |
 | `ADMOB_AD_UNIT_IDS` | 보상형 광고 단위 번호(`ca-app-pub-…/` 뒤의 숫자). 쉼표로 여러 개. 비어 있으면 광고 보상을 주지 않습니다 |
 | `KAKAO_CLIENT_ID` | 카카오 네이티브 앱 키. 비어 있으면 카카오 로그인은 503으로 응답합니다 |
+| `KAKAO_ADMIN_KEY` | 카카오 어드민 키. 비어 있으면 탈퇴할 때 카카오 연결을 끊지 않습니다 |
 | `APPLE_CLIENT_ID` | iOS 앱의 번들 ID. 비어 있으면 Apple 로그인은 503으로 응답합니다 |
 
 로컬 기본값은 별도 파일 없이 사용할 수 있습니다. 값을 바꿀 때만 루트의 `.env.example`을 `.env`로 복사하고
@@ -69,6 +72,17 @@ cp -n .env.example .env
 
 `DB_*`는 서버의 접속 설정입니다. 변경해도 Compose의 PostgreSQL 계정은 바뀌지 않습니다.
 비밀값, `.env`, Apple 키 파일은 커밋하지 않습니다.
+
+### 관리자 화면
+
+서버 실행 후 `/admin/`에서 문의 답변을 등록하고 서비스 공지를 올릴 수 있습니다.
+
+- `local`, `dev`, `prod` 모두 초기 관리자 설정을 실행 환경에서 읽습니다. 아이디는 50자까지, 비밀번호는 8자 이상이고 UTF-8 기준 72바이트 이하여야 합니다.
+- 서버 시작 시 관리자 계정이 하나도 없으면 설정값으로 임시 계정을 만듭니다. 이미 관리자가 있으면 설정값을 바꿔도 계정을 수정하거나 추가하지 않습니다. 두 설정을 비워 두면 초기 계정 생성을 건너뜁니다.
+- 처음 로그인하면 비밀번호 변경 화면이 열립니다. 변경 후에는 새 비밀번호로 다시 로그인합니다. 첫 계정 생성이 끝나면 다음 실행부터 초기 비밀번호 설정을 빼도 됩니다.
+- 같은 IP에서 아이디와 관계없이 5번 연속 로그인에 실패하면 10분 동안 막습니다. 서버를 재시작하면 초기화됩니다.
+- 운영 환경에서는 HTTPS로 접속해야 로그인이 유지됩니다.
+- 문의 답변은 작성자의 앱 알림 목록에, 서비스 공지는 등록 시점에 가입 중인 전체 회원의 앱 알림 목록에 표시됩니다.
 
 ### 포맷과 검사
 

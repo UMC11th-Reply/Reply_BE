@@ -22,6 +22,14 @@ spring:
     scheduling:
       pool:
         size: 2 # 오래 걸리는 예약 작업이 있어도 푸시는 제때 보낸다
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true # 글꼴과 화면 파일은 바뀌었을 때만 다시 받는다
+
+server:
+  forward-headers-strategy: native # 프록시 뒤에서도 실제 접속 IP와 HTTPS 여부를 안다
 
 management:
   endpoints:
@@ -37,6 +45,9 @@ springdoc:
     persist-authorization: false
 
 reply:
+  admin:
+    initial-login-id: ${ADMIN_INITIAL_LOGIN_ID:}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:}
   storage:
     # 문의 사진을 올릴 S3 버킷. 접근 키는 설정에 두지 않고 AWS SDK가 환경변수나 서버의 IAM 역할에서 찾는다.
     bucket: ${STORAGE_BUCKET:}
@@ -60,3 +71,6 @@ reply:
       client-id: ${KAKAO_CLIENT_ID:}
       issuer: https://kauth.kakao.com
       key-url: https://kauth.kakao.com/.well-known/jwks.json
+      # 탈퇴할 때 카카오 연결을 끊는 키. 비어 있으면 연결만 남고 탈퇴는 된다.
+      admin-key: ${KAKAO_ADMIN_KEY:}
+      unlink-url: https://kapi.kakao.com/v1/user/unlink

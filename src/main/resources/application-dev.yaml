@@ -8,6 +8,9 @@ logging:
     root: info
 
 reply:
+  admin:
+    initial-login-id: ${ADMIN_INITIAL_LOGIN_ID:}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:}
   dev-token:
     # 비어 있으면 개발용 토큰을 아무도 받을 수 없다.
     password: ${DEV_TOKEN_PASSWORD:}

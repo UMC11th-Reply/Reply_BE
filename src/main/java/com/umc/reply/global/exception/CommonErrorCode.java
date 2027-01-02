@@ -18,6 +18,10 @@ public enum CommonErrorCode implements ErrorCode {
             HttpStatus.UNSUPPORTED_MEDIA_TYPE,
             "COMMON_UNSUPPORTED_MEDIA_TYPE",
             "지원하지 않는 데이터 형식입니다."),
+    TOO_MANY_REQUESTS(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "COMMON_TOO_MANY_REQUESTS",
+            "시도 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_INTERNAL_ERROR", "서버 오류가 발생했습니다.");
 
     private final HttpStatus status;

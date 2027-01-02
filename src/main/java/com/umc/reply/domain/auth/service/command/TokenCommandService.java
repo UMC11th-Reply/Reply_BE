@@ -43,8 +43,10 @@ public class TokenCommandService {
 
     /** 쓴 토큰은 지우고 새로 준다. 재발급할 때마다 유효 기간이 다시 30일이 된다. */
     public TokenResponse reissue(String refreshToken) {
+        String tokenHash = Sha256.hex(refreshToken);
+        refreshTokenRepository.lockMember(tokenHash);
         return refreshTokenRepository
-                .use(Sha256.hex(refreshToken), clock.instant())
+                .use(tokenHash, clock.instant())
                 .map(this::issue)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID));
     }

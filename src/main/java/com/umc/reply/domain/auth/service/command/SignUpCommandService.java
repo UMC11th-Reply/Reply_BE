@@ -6,6 +6,7 @@ import com.umc.reply.domain.auth.entity.SocialAccount;
 import com.umc.reply.domain.auth.enums.SocialProvider;
 import com.umc.reply.domain.auth.repository.SocialAccountRepository;
 import com.umc.reply.domain.member.service.command.MemberCommandService;
+import com.umc.reply.domain.member.service.command.WithdrawnMemberCommandService;
 import com.umc.reply.domain.member.service.query.TermsQueryService;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ public class SignUpCommandService {
 
     private final SocialAccountRepository socialAccountRepository;
     private final MemberCommandService memberCommandService;
+    private final WithdrawnMemberCommandService withdrawnMemberCommandService;
     private final TermsQueryService termsQueryService;
     private final TokenCommandService tokenCommandService;
 
@@ -41,6 +43,7 @@ public class SignUpCommandService {
     private long signUp(SocialProvider provider, String providerUserId) {
         long memberId = memberCommandService.create();
         socialAccountRepository.save(new SocialAccount(memberId, provider, providerUserId));
+        withdrawnMemberCommandService.carryOver(memberId, provider, providerUserId);
         return memberId;
     }
 }

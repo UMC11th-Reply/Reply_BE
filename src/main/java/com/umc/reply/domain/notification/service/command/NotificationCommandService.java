@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +67,16 @@ public class NotificationCommandService {
     public List<Notification> takeDuePushes() {
         Instant now = now();
         return notificationRepository.takeDuePushes(now.minus(PUSH_DELAY_LIMIT), now, PUSH_LIMIT);
+    }
+
+    public int publishServiceNotice(String title, String description) {
+        Instant now = now();
+        return notificationRepository.insertServiceNotice(
+                "SERVICE_NOTICE:" + UUID.randomUUID(),
+                title,
+                description,
+                now,
+                NotificationType.SERVICE_NOTICE.pushAt(now.atZone(clock.getZone())).toInstant());
     }
 
     /** 여러 번 읽어도 처음 읽은 시각을 돌려준다. */

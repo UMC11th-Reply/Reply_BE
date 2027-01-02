@@ -11,6 +11,8 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, Lo
     Optional<SocialAccount> findByProviderAndProviderUserId(
             SocialProvider provider, String providerUserId);
 
+    Optional<SocialAccount> findByMemberId(long memberId);
+
     /** 같은 소셜 계정의 로그인을 트랜잭션이 끝날 때까지 차례로 처리한다. */
     @Query(
             value = "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:identity, 0))",
