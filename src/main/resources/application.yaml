@@ -7,6 +7,9 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false # DB 오류 로그에 저장하려던 리뷰와 답글이 찍히지 않게 한다
   jpa:
     open-in-view: false
     hibernate:
@@ -30,5 +33,19 @@ springdoc:
     persist-authorization: false
 
 reply:
+  storage:
+    # 문의 사진을 올릴 S3 버킷. 접근 키는 설정에 두지 않고 AWS SDK가 환경변수나 서버의 IAM 역할에서 찾는다.
+    bucket: ${STORAGE_BUCKET:}
+    region: ${STORAGE_REGION:ap-northeast-2}
   jwt:
     secret: ${JWT_SECRET}
+  social:
+    # 앱 번호가 비어 있으면 그 소셜 로그인은 503으로 응답한다.
+    apple:
+      client-id: ${APPLE_CLIENT_ID:}
+      issuer: https://appleid.apple.com
+      key-url: https://appleid.apple.com/auth/keys
+    kakao:
+      client-id: ${KAKAO_CLIENT_ID:}
+      issuer: https://kauth.kakao.com
+      key-url: https://kauth.kakao.com/.well-known/jwks.json
