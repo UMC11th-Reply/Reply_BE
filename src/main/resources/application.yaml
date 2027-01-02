@@ -14,6 +14,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate # 테이블은 Flyway 마이그레이션으로만 변경한다
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true # 정해진 이름 대신 숫자를 보내면 400으로 응답한다
 
 management:
   endpoints:
@@ -35,3 +39,17 @@ reply:
     region: ${STORAGE_REGION:ap-northeast-2}
   jwt:
     secret: ${JWT_SECRET}
+  admob:
+    # 우리 앱의 보상형 광고 단위 번호(슬래시 뒤 숫자). 쉼표로 여러 개를 넣고, 비어 있으면 보상을 주지 않는다.
+    ad-unit-ids: ${ADMOB_AD_UNIT_IDS:}
+    key-url: https://www.gstatic.com/admob/reward/verifier-keys.json
+  social:
+    # 앱 번호가 비어 있으면 그 소셜 로그인은 503으로 응답한다.
+    apple:
+      client-id: ${APPLE_CLIENT_ID:}
+      issuer: https://appleid.apple.com
+      key-url: https://appleid.apple.com/auth/keys
+    kakao:
+      client-id: ${KAKAO_CLIENT_ID:}
+      issuer: https://kauth.kakao.com
+      key-url: https://kauth.kakao.com/.well-known/jwks.json

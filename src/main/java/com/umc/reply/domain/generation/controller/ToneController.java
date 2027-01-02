@@ -1,6 +1,6 @@
 package com.umc.reply.domain.generation.controller;
 
-import com.umc.reply.domain.generation.dto.request.AddToneSampleRequest;
+import com.umc.reply.domain.generation.dto.request.ToneSampleRequest;
 import com.umc.reply.domain.generation.dto.request.UpdateToneRequest;
 import com.umc.reply.domain.generation.dto.response.ToneResponse;
 import com.umc.reply.domain.generation.dto.response.ToneSampleResponse;
@@ -37,12 +37,24 @@ public class ToneController {
         return ApiResponse.ok(service.update(memberId(principal), request));
     }
 
-    @Operation(summary = "내 말투 예시 추가")
+    @Operation(summary = "내 말투 예시 추가", description = "직접 등록은 최대 20개이며, 중복 또는 한도 초과 시 409를 반환합니다.")
     @PostMapping("/samples")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ToneSampleResponse> add(
-            Principal principal, @Valid @RequestBody AddToneSampleRequest request) {
+            Principal principal, @Valid @RequestBody ToneSampleRequest request) {
         return ApiResponse.ok(service.addSample(memberId(principal), request.content()));
+    }
+
+    @Operation(
+            summary = "직접 추가한 내 말투 예시 수정",
+            description = "등록 순서를 유지합니다. 대상이 없으면 404, 다른 예시와 중복되면 409를 반환합니다.")
+    @PatchMapping("/samples/{sampleId}")
+    public ApiResponse<ToneSampleResponse> updateSample(
+            Principal principal,
+            @Positive @PathVariable long sampleId,
+            @Valid @RequestBody ToneSampleRequest request) {
+        return ApiResponse.ok(
+                service.updateSample(memberId(principal), sampleId, request.content()));
     }
 
     @Operation(summary = "직접 추가한 내 말투 예시 삭제")
