@@ -114,6 +114,7 @@ function date(value) {
 function feedbacks() {
   let page = 0;
   let hasNextPage = false;
+  let lastLoad = 0;
   const previous = $("previous");
   const next = $("next");
   const ariaSorts = { LATEST: "descending", OLDEST: "ascending", UNANSWERED: "other", TYPE: "other" };
@@ -128,11 +129,14 @@ function feedbacks() {
     });
   }
   async function load(target) {
+    // 정렬을 빠르게 바꿔도 마지막 요청의 결과만 보여준다.
+    const current = ++lastLoad;
     previous.disabled = true;
     next.disabled = true;
     message("문의를 불러오는 중입니다.");
     try {
       const { items, hasNext } = await request("/feedbacks?page=" + target + "&sort=" + sort);
+      if (current !== lastLoad) return;
       page = target;
       hasNextPage = hasNext;
       $("feedbacks").replaceChildren(...items.map((item) => {
@@ -153,10 +157,12 @@ function feedbacks() {
       $("page-number").textContent = (page + 1) + " 페이지";
       message(items.length || empty ? "" : "표시할 문의가 없습니다.");
     } catch (error) {
-      message(error.message, true);
+      if (current === lastLoad) message(error.message, true);
     } finally {
-      previous.disabled = page === 0;
-      next.disabled = !hasNextPage;
+      if (current === lastLoad) {
+        previous.disabled = page === 0;
+        next.disabled = !hasNextPage;
+      }
     }
   }
   previous.addEventListener("click", () => load(page - 1));

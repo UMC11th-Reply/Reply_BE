@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.umc.reply.domain.admin.auth.service.AdminLoginLimiter;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,6 +48,7 @@ class AdminApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcClient jdbc;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private AdminLoginLimiter loginLimiter;
     @MockitoBean private Clock clock;
 
     private final Instant now = Instant.now();
@@ -57,6 +59,7 @@ class AdminApiTest {
     void setUp() {
         given(clock.getZone()).willReturn(ZoneId.of("Asia/Seoul"));
         given(clock.instant()).willReturn(now);
+        loginLimiter.reset(IP);
         loginId = UUID.randomUUID().toString();
         jdbc.sql("INSERT INTO admin_account (login_id, password_hash, temp) VALUES (?, ?, true)")
                 .params(loginId, passwordEncoder.encode(PASSWORD))
@@ -110,12 +113,15 @@ class AdminApiTest {
     }
 
     @Test
-    @DisplayName("같은 아이디와 IP로 5번 틀리면 맞는 비밀번호도 10분 동안 막는다")
+    @DisplayName("같은 IP에서 5번 틀리면 아이디를 바꾸거나 맞는 비밀번호를 넣어도 10분 동안 막는다")
     void loginLimit() throws Exception {
         // given
+        String validLoginId = loginId;
         for (int i = 0; i < 5; i++) {
+            loginId = "wrong-id-" + i;
             login("wrong-password", IP).andExpect(status().isUnauthorized());
         }
+        loginId = validLoginId;
 
         // when & then
         login(PASSWORD, IP)
@@ -194,6 +200,8 @@ class AdminApiTest {
     void notice() throws Exception {
         // given
         String title = "공지 " + UUID.randomUUID();
+        List<Long> members = jdbc.sql("SELECT id FROM member").query(Long.class).list();
+        assertThat(members).hasSizeGreaterThan(1);
 
         // when
         String body =
@@ -205,7 +213,13 @@ class AdminApiTest {
 
         // then
         int recipients = JsonPath.read(body, "$.data.recipients");
-        assertThat(noticeCount(title)).isOne();
+        assertThat(recipients).isEqualTo(members.size());
+        assertThat(
+                        jdbc.sql("SELECT member_id FROM notification WHERE title = ?")
+                                .param(title)
+                                .query(Long.class)
+                                .list())
+                .containsExactlyInAnyOrderElementsOf(members);
         asAdmin(get(NOTICES))
                 .andExpect(jsonPath("$.data[0].id").isNumber())
                 .andExpect(status().isOk())

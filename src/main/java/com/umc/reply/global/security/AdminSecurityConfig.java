@@ -159,13 +159,12 @@ public class AdminSecurityConfig {
 
         @Override
         public Authentication authenticate(Authentication authentication) {
-            String loginId = authentication.getName();
             String ip = ((WebAuthenticationDetails) authentication.getDetails()).getRemoteAddress();
-            if (!limiter.tryAttempt(loginId, ip)) {
+            if (!limiter.tryAttempt(ip)) {
                 throw new LockedException("관리자 로그인 시도 횟수를 초과했습니다.");
             }
             Authentication result = super.authenticate(authentication);
-            limiter.reset(loginId, ip);
+            limiter.reset(ip);
             return result;
         }
     }
