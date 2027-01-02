@@ -7,6 +7,9 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false # DB 오류 로그에 저장하려던 리뷰와 답글이 찍히지 않게 한다
   jpa:
     open-in-view: false
     hibernate:
