@@ -51,5 +51,9 @@ public class Feedback {
     @Enumerated(EnumType.STRING)
     private FeedbackStatus status;
 
+    private String answer;
+
+    private Instant answeredAt;
+
     private Instant createdAt;
 }
